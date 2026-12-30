@@ -21,7 +21,7 @@ def F(sz, bold=False):
 
 BG = "#03070d"; PANEL = "#0a1622"; LINE = "#1d5a75"
 CYAN = "#8fe4ff"; DIM = "#5f9db4"; AMBER = "#ffb454"; WHITE = "#eafcff"
-EN = ["thriller", "moonwalk", "horse-glide", "wave", "dangerous"]
+EN = ["thriller", "moonwalk", "horse-glide", "wave", "dangerous", "ji-ni-tai-mei"]
 
 # 屏幕画面集
 SHOTS = ["screen-idle.png"] + ["screen-%s-f%d.png" % (e, f) for e in EN for f in range(8)]
@@ -50,7 +50,7 @@ for e in EN:
         d.text((f * cell + pad + 4, 40 + pad + 2), "F%d" % f, font=F(13, True), fill=AMBER)
     d.text((10, 10), e.upper() + "  ·  8 KEYFRAMES", font=F(20, True), fill=CYAN)
     strip.save(os.path.join(DEST, "strip-%s.png" % e))
-print("5 keyframe strips generated")
+print("6 keyframe strips generated")
 
 # 网页离线预览
 web = open(os.path.join(ROOT, "Dance", "web.h"), encoding="utf-8").read()
@@ -78,16 +78,16 @@ def overview():
     for x in range(0, W, 30): d.line([(x, 0), (x, H)], fill="#0b2230")
     for y in range(0, H, 30): d.line([(0, y), (W, y)], fill="#0b2230")
     d.text((56, 30), "舞 · 3D 舞者", font=F(40, True), fill=WHITE)
-    d.text((58, 88), "DANCE / NAVY SUIT · BLACK FEDORA / FIVE STANDARD MJ ROUTINES / TRANSPARENT STAGE", font=F(18), fill=DIM)
+    d.text((58, 88), "DANCE V2.0 / SILVER HAIR · BLACK TOP · GREY OVERALLS · BASKETBALL / 6 ROUTINES / AUTO LOOP", font=F(18), fill=DIM)
     d.line([(56, 128), (W - 56, 128)], fill=LINE, width=2)
 
     cards = [
-        ("screen-thriller-f1.png", "① 颤栗 THRILLER", "僵尸步 · 爪手 · 头向右急抽"),
-        ("screen-moonwalk-f0.png", "② 太空步 MOONWALK", "backslide 四相位 · 头部高度冻结"),
-        ("screen-horse-glide-f2.png", "③ 马步前移 HORSE GLIDE", "低重心 · heel-toe 前行"),
-        ("screen-wave-f3.png", "④ 电流 WAVE", "指→腕→肘→肩→胸 顺序波"),
-        ("screen-dangerous-f0.png", "⑤ 危险 DANGEROUS", "抓帽檐 · 机械转身 · point 定格"),
-        ("screen-idle.png", "待机 IDLE", "深蓝西装 / 黑礼帽 / 纯黑透明背景"),
+        ("screen-thriller-f1.png", "① 颤栗 THRILLER", "正面偏 12° · 僵尸步 / 爪手 / 头急抽"),
+        ("screen-moonwalk-f0.png", "② 太空步 MOONWALK", "62° 侧后视角 · backslide 可读 / 头高冻结"),
+        ("screen-horse-glide-f2.png", "③ 马步前移 HORSE GLIDE", "俯视 14° · 低重心 heel-toe 交替"),
+        ("screen-wave-f3.png", "④ 电流 WAVE", "严格正面 · 关节链顺序延迟波"),
+        ("screen-dangerous-f0.png", "⑤ 危险 DANGEROUS", "侧转 26° · 抓帽檐 / 弓步 / 定格"),
+        ("screen-ji-ni-tai-mei-f0.png", "⑥ 鸡你太美 JI NI TAI MEI", "侧转 18° · 运球 / 铁山靠 / 背带滑落"),
     ]
     SZ = 460
     for i, (fn, title, sub) in enumerate(cards):
@@ -100,9 +100,9 @@ def overview():
         d.text((x + 2, y + SZ + 38), sub, font=F(14), fill=DIM)
     y = 158 + 2 * (SZ + 92) + 6
     d.line([(56, y), (W - 56, y)], fill=LINE, width=1)
-    d.text((56, y + 16), "舞步按权威资料逐拍设计关键帧；层级骨骼正向运动学 + 朗伯光照 3D 面片，25 FPS 循环",
+    d.text((56, y + 16), "舞步按权威资料逐拍设计关键帧；真透视 + 每套专属相机角度 + 8 面圆柱肢体 + 半兰伯特光照，21 FPS 循环",
            font=F(21), fill=CYAN)
-    d.text((56, y + 54), "人物居中占约 75% 屏高，纯黑背景在分棱镜里即透明；手机额外显示标准要领与出处",
+    d.text((56, y + 54), "上电默认自动轮播 6 套（手动选舞暂停 60 秒）；纯黑背景在分棱镜里即透明；手机额外显示标准要领与出处",
            font=F(17), fill=DIM)
     y2 = y + 112
     d.text((56, y2), "分棱镜成像对照 / PRISM IMAGING", font=F(24, True), fill=WHITE)
@@ -131,28 +131,28 @@ def webui():
     rr(d, (14, 14, W - 14, 88), 4, PANEL, LINE)
     d.rectangle((14, 14, 26, 26), outline=AMBER, width=2)
     d.text((30, 22), "舞 · 3D 舞者", font=F(20, True), fill=WHITE)
-    d.text((30, 54), "DANCE / MJ STANDARD ROUTINES", font=F(11), fill=DIM)
+    d.text((30, 54), "DANCE V2.0 / 6 ROUTINES / AUTO LOOP", font=F(11), fill=DIM)
     rr(d, (W - 118, 24, W - 26, 44), 3, "#08251c", "#1d6b58")
     ct(d, (W - 118, 24, W - 26, 44), "SYS ONLINE", F(11), "#4ce0b0")
     rr(d, (14, 100, W - 14, 100 + 444), 4, "#000000", LINE)
-    src = Image.open(os.path.join(DEST, "screen-dangerous-f0.png")).convert("RGB").resize((444, 444), Image.LANCZOS)
+    src = Image.open(os.path.join(DEST, "screen-ji-ni-tai-mei-f0.png")).convert("RGB").resize((444, 444), Image.LANCZOS)
     im.paste(src, (28, 112))
     d.rectangle((28, 112, 472, 556), outline=LINE)
     d.text((20, 560), "AP DANCE", font=F(12), fill=DIM)
     d.text((210, 560), "FLIP 水平镜像", font=F(12), fill=DIM)
-    d.text((400, 560), "FPS 25", font=F(12), fill=DIM)
+    d.text((400, 560), "FPS 21", font=F(12), fill=DIM)
     d.text((30, 592), "舞步 / ROUTINES", font=F(14, True), fill=DIM)
     d.rectangle((20, 592, 23, 610), fill=AMBER)
     names = [(x["cn"], x["en"]) for x in DD.DANCES]
     for i, (cn, en) in enumerate(names):
         x = 20 + (i % 3) * 156
         yy = 624 + (i // 3) * 84
-        on = i == 4
+        on = i == 5
         rr(d, (x, yy, x + 148, yy + 74), 3, "#261d0c" if on else PANEL, AMBER if on else LINE)
         ct(d, (x, yy + 8, x + 148, yy + 34), cn, F(15, True), "#ffd08a" if on else WHITE)
         ct(d, (x, yy + 42, x + 148, yy + 64), en, F(10), AMBER if on else DIM)
-    rr(d, (20, 800, 480, 850), 4, "#261d0c", AMBER)
-    ct(d, (20, 800, 480, 850), "播放 / 重播", F(18, True), "#ffd08a")
+    rr(d, (20, 810, 480, 860), 4, "#261d0c", AMBER)
+    ct(d, (20, 810, 480, 860), "播放 / 重播", F(18, True), "#ffd08a")
     rr(d, (20, 858, 244, 894), 3, PANEL, LINE)
     ct(d, (20, 858, 244, 894), "停止 STOP", F(13), CYAN)
     rr(d, (256, 858, 480, 894), 3, PANEL, LINE)
@@ -175,19 +175,20 @@ def webui():
     d.text((30, 1134), "舞步详解 / AUTHORITY NOTES（手机专属）", font=F(13, True), fill=DIM)
     d.rectangle((20, 1134, 23, 1152), fill=AMBER)
     rr(d, (20, 1164, 480, 1244), 3, PANEL, LINE)
-    d.text((32, 1172), "危险 DANGEROUS", font=F(15, True), fill="#ffd08a")
-    d.text((32, 1200), "1992-93 · Dangerous World Tour", font=F(12), fill=CYAN)
-    d.text((32, 1222), "周期 4000ms · 8 关键帧循环", font=F(12), fill=DIM)
+    d.text((32, 1172), "鸡你太美 JI NI TAI MEI", font=F(15, True), fill="#ffd08a")
+    d.text((32, 1200), "2017 ·《偶像练习生》· 唱跳 Rap 篮球", font=F(12), fill=CYAN)
+    d.text((32, 1222), "周期 4000ms · 8 关键帧循环 · 持球", font=F(12), fill=DIM)
     rr(d, (20, 1254, 480, 1400), 3, PANEL, LINE)
-    d.text((32, 1262), "标准要领：抓帽檐、lunge 弓步、机械转身", font=F(13, True), fill="#ffd08a")
+    d.text((32, 1262), "标准要领：接球→胯下运球→铁山靠→顶胯背带→定格", font=F(12, True), fill="#ffd08a")
     for i, t in enumerate([
-        "权威出处：Howcast 教学 / 1993 AMA 首演",
-        "服装：Dennis Tompkins / Michael Bush",
+        "权威出处：维基百科「蔡徐坤篮球视频事件」/ NBA 2019 新春贺岁",
+        "造型：中分银灰发 / 银项链 / 黑上衣 / 白背带灰背带裤",
         "板子与手机同一相位、同一骨骼关键帧"]):
         d.text((32, 1288 + i * 24), t, font=F(12), fill="#9fc4d6")
     d.line([(20, 1414), (480, 1414)], fill="#14384a")
     for i, t in enumerate([
-        "深蓝西装 + 黑礼帽，纯黑背景即透明无多余",
+        "银灰发 + 黑上衣 + 灰背带裤 + 篮球，纯黑背景即透明",
+        "上电自动轮播 6 套；手动选舞暂停 60 秒",
         "默认水平镜像 ★：一次反射棱镜只做左右镜像",
         "板子热点 Dance（无密码）→ 浏览器 192.168.4.1",
         "BOOT 键短按播放 / 长按换下一套舞步"]):

@@ -103,10 +103,12 @@ echo.
 echo 完成！板子重启后：
 echo   手机连 WiFi 热点 Dance（无密码）
 echo   浏览器打开 http://192.168.4.1
-echo   选 Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous
+echo   上电默认自动循环轮播 6 套舞步；手机也可手动选舞
+echo   选 Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous / 鸡你太美
 echo   点「播放」看 3D 舞者；手机另有标准要领与权威出处
 echo   默认整帧水平镜像补偿，字在分棱镜里看是正的
 echo   BOOT 键：短按播放，长按换下一套舞步
+echo   手机「自动轮播 AUTO」可随时开关
 echo.
 pause
 """, "gbk")
@@ -119,31 +121,34 @@ w(os.path.join(PKG, "先看我.txt"), """舞 · 3D 舞者  一键包
 
 【烧录完怎么玩】
 1. 板子重启后屏幕是纯黑背景（透过分棱镜就是透明），中央只有一个
-   深蓝西装、黑礼帽的 3D 小人，没有任何多余元素，下方是舞步名。
+   银灰发、黑上衣、白背带灰背带裤、手拿篮球的 3D 小人，
+   没有任何多余元素，下方是舞步名。上电默认自动循环轮播 6 套舞步。
 2. 手机 WiFi 连热点 Dance（无密码），提示无互联网时选「保持连接」。
 3. 浏览器打开 http://192.168.4.1
-4. 选舞步：Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous，
+4. 选舞步：Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous / 鸡你太美，
    点「播放 · PLAY」。板子与手机 canvas 用同一套骨骼关键帧、同一相位
-   同步演出，8 个关键帧线性插值后循环（3.2~4.0 秒一轮，25 FPS）。
+   同步演出，8 个关键帧按舞步质感缓动插值后循环（3.2~4.0 秒一轮，21 FPS）。
+   每套有专属 3D 相机角度；手动选舞后自动轮播暂停 60 秒。
 5. 手机比板子多显示：该舞步逐条「标准要领」与「权威出处」
-   （CNN / dancesensei / Howcast / KnowTheSteps / udansa / 1993 AMA 等）、
-   周期与关键帧数。
+   （CNN / dancesensei / Howcast / KnowTheSteps / udansa / 1993 AMA /
+   维基百科「蔡徐坤篮球视频事件」/ NBA 2019 新春贺岁等）、周期与关键帧数。
 6. 「PRISM IMAGING / 分棱镜成像」默认「水平镜像 ★」：一次反射式棱镜做
    左右（水平）镜像（不是 180 度旋转、也不是上下镜像），板子已做整帧
    水平镜像补偿，透过棱镜看到的字是正的。
    若棱镜装法不同，在这里换 不翻转 / 180 度 / 垂直镜像。
 7. 斜着看棱镜会压扁字：用垂直拉伸与画面上下两条滑杆实时调；
    「恢复默认校准」一键还原。
-8. 板子 BOOT 键：短按播放，长按换下一套舞步。
+8. 「自动轮播 AUTO」开关：开启后上电自动依次演完 6 套并循环。
+9. 板子 BOOT 键：短按播放，长按换下一套舞步。
 
 【其它】
 · 想用官方图形工具：看 firmware/烧录地址与设置.txt 和《舞-从买到玩.html》第二节。
-· 界面图/ 里有待机 + 五套舞步 8 关键帧共 41 张屏幕画面、5 张分解条、
+· 界面图/ 里有待机 + 六套舞步 8 关键帧共 49 张屏幕画面、6 张分解条、
   成像对照、总览与手机控制台示意、网页离线预览。
 · 源码/ 里是完整 Arduino 工程、舞步单一数据源与各生成脚本。
 · 包可以解压到任何路径（中文、带空格都行），bat 不会乱码。
 
-本项目为 Michael Jackson 经典舞步的 3D 显示与文化致敬演示，
+本项目为 Michael Jackson 经典舞步与「鸡你太美」网络文化模因的 3D 显示与致敬演示，
 动作要领整理自公开教学与媒体报道，非官方编舞教材。
 
 硬件：ESP32-S3-N16R8（16MB Flash + 8MB PSRAM）+ ST7789 240x240 1.54 寸屏
@@ -178,7 +183,7 @@ tools\\arduino-cli.exe compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=o
 esptool.exe --chip esp32s3 --port COM3 --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 Dance.ino.merged.bin
 
 生成脚本（Python 3 + Pillow）：
-  dance_data.py        -> 单一数据源：骨架 / 配色 / 5 套 x 8 关键帧 / 舞步要领与权威出处
+  dance_data.py        -> 单一数据源：骨架 / 配色 / 专属相机 / 6 套 x 8 关键帧 / 篮球轨迹 / 舞步要领与权威出处
                           生成 Dance/dance_data.h 与 poses_js.txt
   inject_poses.py      -> 把 poses_js.txt 注入 web.h 的 WEBPOSES 块
   gen_dance_preview.py -> assets/screen-*.png，与固件同构的 240x240 屏幕画面模拟器
@@ -189,13 +194,16 @@ esptool.exe --chip esp32s3 --port COM3 --baud 460800 --before default_reset --af
   push_dance_repo.py   -> 创建/推送仓库、Pages、Release
 
 AP 热点 Dance（无密码）-> http://192.168.4.1
-接口：/s 状态（d/pl/t/per/flip/warp/shift/fps）
-      /a?act=dance&id=0..4；/a?act=play；/a?act=again；/a?act=stop；
+接口：/s 状态（d/pl/t/per/auto/hold/flip/warp/shift/fps）
+      /a?act=dance&id=0..5；/a?act=play；/a?act=again；/a?act=stop；/a?act=auto&v=0|1；
       /a?act=flip&v=0..3；/a?act=warp&v=100..220；/a?act=shift&v=-60..60；/a?act=cal
 
-3D 实现：28 维姿势参数驱动层级骨骼正向运动学，躯干 -> 头/礼帽、肩 -> 上臂 -> 前臂 -> 手、
-髋 -> 大腿 -> 小腿 -> 脚；面片透视投影 + 朗伯光照 + 深度排序，25 FPS。
-周期 DANCE_PERIOD_MS[5] = {4000, 3200, 3200, 3600, 4000}，相位在 8 关键帧间线性插值循环。
+3D 实现（V2.0）：31 维姿势参数驱动层级骨骼正向运动学；每套舞步 CAM[6] 专属 yaw/pitch/zoom，
+角色空间先绕 Y/X 轴旋转再按 s = FOCL/(FOCL+Z)*zoom 真透视投影（FOCL=260）；
+肢体为 8 面棱柱、篮球为 12x8 球面网格；半兰伯特光照 0.42+0.58*(0.5+0.5*d) + 高光，
+深度排序填充，21 FPS。上电默认自动轮播 6 套（AUTO_LOOPS=2，手动干预暂停 60 秒）。
+周期 DANCE_PERIOD_MS[6] = {4000, 3200, 3200, 3600, 4000, 4000}，
+相位按每套 ease（linear / catmull / smooth / hold）在 8 关键帧间插值循环。
 三端同构：固件 C++ / 网页 JS / 界面图模拟器都用 dance_data.py 生成的同一份关键帧。
 
 分棱镜成像：屏幕纯黑即透明；一次反射式分棱镜做左右（水平）镜像，所以逻辑画面在
@@ -204,32 +212,38 @@ prismWarp / prismShift 用 xLut、yLut 查表实现垂直预拉伸与平移。
 frameOut() 统一 __builtin_bswap16：帧缓冲是标准小端 RGB565，推屏须转大端，
 否则整帧偏色成彩虹油膜色（与既有项目 BSWAP16 一致）。
 
-配色：深蓝西装 #1B2A5B / 受光 #2A3E7A、黑毛毡礼帽 #202828 + 黑缎带、
-白衬衫 #E8E4D8、黑领带 #101018、肤色 #C9976B；不画光晕、地面、舞台等多余装饰。
+配色：中分银灰发 #C9D2D6、银项链 #D8E4E8、黑上衣 #21282A / 受光 #394850、
+灰背带裤、白背带 #E5EFF0、篮球 #ED7A29 + 深棕沟槽、肤色 #C9976B；
+不画光晕、地面、舞台等多余装饰。
 """, "gbk")
 
 # ---------- 外层 README ----------
-w(os.path.join(DEST, "README.md"), """# 舞 · 3D 舞者 (Dance / Prism Stage)
+w(os.path.join(DEST, "README.md"), """# 舞 · 3D 舞者 V2.0 (Dance / Prism Stage)
 
 ESP32-S3-N16R8 + ST7789 240×240 的**分棱镜 3D 舞者**：屏幕纯黑在棱镜里就是透明，
-画面里只有一个 **深蓝色西装、黑色 fedora 礼帽、白衬衫黑领带**的 3D 小人，没有舞台、地面、光晕或任何多余元素。
-手机连热点选 **Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous** 五套舞步并点「播放」，
-板子与手机 canvas 用同一套骨骼关键帧、同一相位同步演出；手机额外给出标准要领与权威出处。
+画面里只有一个 **中分银灰发、银色项链、黑色上衣、白色背带的灰色背带裤、手拿篮球** 的 3D 小人，
+没有舞台、地面、光晕或任何多余元素。**上电默认自动循环轮播六套舞步**；
+手机连热点可手动选舞并点「播放」，板子与手机 canvas 用同一套骨骼关键帧、同一相位同步演出。
 
 - **热点**：`Dance`（无密码）→ `http://192.168.4.1`
-- **五套标准舞步**（各 8 个关键帧，3.2~4.0 秒循环）：
-  - **Thriller**（1983 · Michael Peters 编舞）：僵尸步直膝刚性、爪手全程、右肩上耸 + 头靠右肩落在 1/5/7 拍、头向右急抽定格式急停
-  - **Moonwalk**（1983 · Motown 25 · Billie Jean）：backslide 四相位，滑动脚全掌贴地后推、支撑脚抬跟承重、上身微前倾、头部高度冻结
-  - **马步前移**（低重心 glide · heel-toe 前行）：半蹲宽距、脚跟-脚尖链交替前移、上身平稳；不与 anti-gravity lean 混用
-  - **Wave 电流**（Popping Arm / Body Wave）：指→腕→肘→肩→胸→对侧肩→肘→腕→指，每拍只有一个关节在峰值
-  - **Dangerous**（1992-93 巡演）：抓帽檐、lunge 弓步、机械转身、snake 扭身、顶胯、point 定格
+- **六套标准舞步**（各 8 个关键帧，3.2~4.0 秒循环，各带专属 3D 相机角度）：
+  - **Thriller**（1983 · Michael Peters 编舞，正面偏 12°）：僵尸步直膝刚性、爪手全程、右肩上耸 + 头靠右肩落在 1/5/7 拍、头向右急抽定格式急停
+  - **Moonwalk**（1983 · Motown 25 · Billie Jean，**62° 侧后 3/4 视角**）：backslide 四相位，滑动脚全掌贴地后推、支撑脚抬跟承重、上身微前倾、头部高度冻结；放大后滑腿相位让滑行方向在画面上可读
+  - **马步前移**（低重心 glide · heel-toe 前行，俯视 14°）：半蹲宽距、脚跟-脚尖链交替前移、上身平稳；不与 anti-gravity lean 混用
+  - **Wave 电流**（Popping Arm / Body Wave，严格正面）：指→腕→肘→肩→胸→对侧肩→肘→腕→指，每拍只有一个关节在峰值
+  - **Dangerous**（1992-93 巡演，侧转 26°）：抓帽檐、lunge 弓步、机械转身、snake 扭身、顶胯、point 定格
+  - **鸡你太美**（2017 ·《偶像练习生》· 唱跳 Rap 篮球，侧转 18°）：接球→花式/胯下运球→铁山靠→顶胯背带滑落→Rap 指向→持球定格；「鸡你太美」为「只因你太美」空耳模因名，非官方舞步名
 - **权威资料**：CNN《Thriller at 40》、NBC Motown 25、dancesensei《How to Moonwalk: 4-Stage Guide》、
   Howcast 系列教学、KnowTheSteps《Side Glide》、udansa 手臂 Wave 8 拍表、1993 全美音乐奖首演、
-  《易传》式严谨辨误（anti-gravity lean 为 US 5,255,452 专利鞋的原地定格，非前移步法）
-- **3D 引擎**：28 维姿势参数 → 层级骨骼正向运动学（躯干/头/礼帽/肩/上臂/前臂/手/大腿/小腿/脚踝）→
-  面片透视投影 → 朗伯光照 `0.30+0.70|d|` → 深度排序填充，25 FPS
+  维基百科「蔡徐坤篮球视频事件」、NBA 2019 新春贺岁宣传片；
+  严谨辨误（anti-gravity lean 为 US 5,255,452 专利鞋 + 舞台钩扣的原地定格，非前移步法）
+- **3D 引擎 V2.0**：31 维姿势参数 → 层级骨骼正向运动学 → 每套 `CAM[6]` 专属 yaw/pitch/zoom 旋转 →
+  真透视投影 `s = FOCL/(FOCL+Z)*zoom`（FOCL=260）→ 8 面棱柱肢体 / 12×8 球面篮球 →
+  半兰伯特光照 `0.42+0.58*(0.5+0.5*d)` + 高光 → 深度排序填充，21 FPS
+- **自动轮播**：每套播 2 个周期后自动切下一套（`AUTO_LOOPS=2`）；手动选舞暂停 60 秒（`AUTO_HOLD_MS`）；
+  手机「自动轮播 AUTO」开关与 `/a?act=auto&v=0|1` 可随时切换
 - **三端同构**：`dance_data.py` 单一数据源生成 `dance_data.h`（固件）与 `poses_js.txt`（网页），
-  `gen_dance_preview.py` 直接 import；固件 C++ / 网页 JS / 界面图模拟器画面严格一致
+  `gen_dance_preview.py` 直接 import；固件 C++ / 网页 JS / 界面图模拟器画面严格一致（已做面数与投影坐标同构校验）
 - **手机专属**：逐条动作要领、权威出处、周期与关键帧数，外加成像校准区
 - **成像**：一次反射式分棱镜 = 水平镜像，默认 `flip=1` 整帧**水平镜像补偿**；
   可选 不翻转 / 180° / 垂直镜像，另有垂直拉伸与上下平移校准（`prismWarp` / `prismShift`）
@@ -241,8 +255,8 @@ ESP32-S3-N16R8 + ST7789 240×240 的**分棱镜 3D 舞者**：屏幕纯黑在棱
 | --- | --- |
 | `舞-一键包/` | 给朋友的一键烧录包（esptool + 16MB 合并镜像 + 四段固件 + 界面图 + 源码） |
 | `舞-一键包.zip` | 同上压缩包 |
-| `舞-从买到玩.html` | 从买配件、接线、烧录到手机操作、五套舞步与分棱镜成像的图文指引 |
-| `界面图/` | 待机 + 五套 × 8 关键帧共 41 张屏幕画面、5 张分解条、成像对照、总览、手机控制台、网页离线预览 |
+| `舞-从买到玩.html` | 从买配件、接线、烧录到手机操作、六套舞步与分棱镜成像的图文指引 |
+| `界面图/` | 待机 + 六套 × 8 关键帧共 49 张屏幕画面、6 张分解条、成像对照、总览、手机控制台、网页离线预览 |
 | `dance-source/` | 完整 Arduino 工程与生成脚本 |
 | `cyber-dance/` | GitHub 同步仓库（源码、CI、Pages、Release） |
 
@@ -251,7 +265,8 @@ ESP32-S3-N16R8 + ST7789 240×240 的**分棱镜 3D 舞者**：屏幕纯黑在棱
 编译参数：`esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=huge_app`，
 合并镜像写 `0x0`。详见 `舞-一键包/源码/编译烧录说明.txt`。
 
-本项目为 Michael Jackson 经典舞步的 3D 显示与文化致敬演示，动作要领整理自公开教学与媒体报道，非官方编舞教材。
+本项目为 Michael Jackson 经典舞步与「鸡你太美」网络文化模因的 3D 显示与致敬演示，
+动作要领整理自公开教学与媒体报道，非官方编舞教材。
 """)
 
 # ---------- 外层源码副本 ----------

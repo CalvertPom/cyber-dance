@@ -16,7 +16,7 @@ DOC = os.path.join(DEST, "舞-从买到玩.html")
 IMGS = os.path.join(DEST, "界面图")
 OWNER = "CalvertPom"
 REPO_NAME = "cyber-dance"
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 
 
 def w(rel, text, enc="utf-8"):
@@ -99,60 +99,20 @@ INDEX = '''<!doctype html>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
 <main><header>Dance — Install</header>
 <h1>舞：把一个 3D 舞者放进分棱镜里。</h1>
-<p>ESP32-S3 + ST7789 240×240 的<b>分棱镜 3D 舞者</b>。屏幕纯黑在棱镜里就是透明，画面里只有一个<b>深蓝西装、黑色 fedora 礼帽、白衬衫黑领带</b>的 3D 小人，没有舞台、地面、光晕或任何多余元素；手机连热点选<b>五套标准舞步</b>并点「播放」，板子与手机 canvas 同步演出，手机另有动作要领与权威出处。无 App、无云服务。</p>
-<figure><img src="images/ui-overview.png" alt="舞者界面总览：五套舞步与分棱镜成像对照"><figcaption>五套标准舞步的 3D 画面、待机定格，以及「LCD 水平镜像原始输出 / 分棱镜成像后」对照。</figcaption></figure>
-<div class="notice"><b>五套舞步：</b>Thriller（僵尸步 + 爪手 + 头向右急抽）、Moonwalk（backslide 四相位，滑动脚全掌贴地、支撑脚抬跟、头部高度冻结）、马步前移（低重心 heel-toe 前行）、Wave 电流（指→腕→肘→肩→胸顺序波）、Dangerous（抓帽檐 / lunge / 机械转身 / point 定格）。每套 8 关键帧，3.2~4.0 秒循环。<br><b>动作标准与权威资料：</b>CNN《Thriller at 40》、NBC Motown 25、dancesensei《How to Moonwalk: 4-Stage Guide》、Howcast 系列、KnowTheSteps《Side Glide》、udansa 手臂 Wave 8 拍表、1993 全美音乐奖首演；辨误：anti-gravity lean 为 US 5,255,452 专利鞋的原地定格，非前移步法。<br><b>成像与颜色：</b>一次反射式分棱镜做的是<b>左右（水平）镜像</b>，默认 <code>flip=1</code> 整帧水平镜像补偿；<code>frameOut()</code> 统一 <code>__builtin_bswap16</code>，帧缓冲小端 RGB565 转推屏大端，与既有项目 <code>BSWAP16</code> 一致，直接看 LCD 也不偏色。<br><b>三端同构：</b><code>dance_data.py</code> 单一数据源生成 <code>dance_data.h</code> 与 <code>poses_js.txt</code>，固件 C++ / 网页 JS / 界面图模拟器用同一份 28 维关键帧与层级骨骼正向运动学，画面严格一致。</div>
-<section class="actions"><esp-web-install-button manifest="manifest.json"><button slot="activate">连接开发板并安装 V1.0</button><span slot="unsupported">当前浏览器不支持 Web Serial，请换电脑 Chrome / Edge，或下载固件用 esptool 烧录。</span><span slot="not-allowed">请使用 HTTPS 打开此页面。</span></esp-web-install-button><a class="download" href="https://github.com/CalvertPom/cyber-dance/releases/latest">下载一键包</a><a class="download" href="舞-从买到玩.html">从买到玩图文指引</a></section>
+<p>ESP32-S3 + ST7789 240×240 的<b>分棱镜 3D 舞者</b>。屏幕纯黑在棱镜里就是透明，画面里只有一个<b>中分银灰发、银色项链、黑色上衣、白色背带的灰色背带裤、手拿篮球</b>的 3D 小人，没有舞台、地面、光晕或任何多余元素；<b>上电默认自动循环轮播六套舞步</b>，手机连热点可手动选舞并点「播放」，板子与手机 canvas 同步演出，手机另有动作要领与权威出处。无 App、无云服务。</p>
+<figure><img src="images/ui-overview.png" alt="舞者界面总览：六套舞步与分棱镜成像对照"><figcaption>六套标准舞步的 3D 画面（各取代表帧），以及「LCD 水平镜像原始输出 / 分棱镜成像后」对照。</figcaption></figure>
+<div class="notice"><b>六套舞步：</b>Thriller（僵尸步 + 爪手 + 头向右急抽）、Moonwalk（backslide 四相位，取 62° 侧后 3/4 视角让后滑可读）、马步前移（低重心 heel-toe 前行，俯视 14°）、Wave 电流（严格正面，指→腕→肘→肩→胸顺序波）、Dangerous（抓帽檐 / lunge / 机械转身 / point 定格）、鸡你太美（接球→胯下运球→铁山靠→顶胯背带→持球定格，「鸡你太美」为「只因你太美」空耳模因名）。每套 8 关键帧、专属相机角度，3.2~4.0 秒循环。<br><b>动作标准与权威资料：</b>CNN《Thriller at 40》、NBC Motown 25、dancesensei《How to Moonwalk: 4-Stage Guide》、Howcast 系列、KnowTheSteps《Side Glide》、udansa 手臂 Wave 8 拍表、1993 全美音乐奖首演、维基百科「蔡徐坤篮球视频事件」、NBA 2019 新春贺岁宣传片；辨误：anti-gravity lean 为 US 5,255,452 专利鞋 + 舞台钩扣的原地定格，非前移步法。<br><b>成像与颜色：</b>一次反射式分棱镜做的是<b>左右（水平）镜像</b>，默认 <code>flip=1</code> 整帧水平镜像补偿；<code>frameOut()</code> 统一 <code>__builtin_bswap16</code>，帧缓冲小端 RGB565 转推屏大端，与既有项目 <code>BSWAP16</code> 一致，直接看 LCD 也不偏色。<br><b>三端同构：</b><code>dance_data.py</code> 单一数据源生成 <code>dance_data.h</code> 与 <code>poses_js.txt</code>，固件 C++ / 网页 JS / 界面图模拟器用同一份 31 维关键帧、每套 CAM[6] 专属 yaw/pitch/zoom 真透视投影与层级骨骼正向运动学，画面严格一致（已做面数与投影坐标同构校验）。V2.0 用 8 面棱柱肢体 + 半兰伯特光照 + 高光，比 V1.0 的方块面片立体得多。</div>
+<section class="actions"><esp-web-install-button manifest="manifest.json"><button slot="activate">连接开发板并安装 V2.0</button><span slot="unsupported">当前浏览器不支持 Web Serial，请换电脑 Chrome / Edge，或下载固件用 esptool 烧录。</span><span slot="not-allowed">请使用 HTTPS 打开此页面。</span></esp-web-install-button><a class="download" href="https://github.com/CalvertPom/cyber-dance/releases/latest">下载一键包</a><a class="download" href="舞-从买到玩.html">从买到玩图文指引</a></section>
 <p><small>需电脑 Chrome / Edge、<b>能传数据</b>的 Type-C 线。iPhone 可以用手机网页控制台，但不能用 USB 烧录。</small></p>
 <section><h2>接线（断电操作）</h2><table><tr><th>ST7789 屏幕</th><th>ESP32-S3</th></tr><tr><td>GND</td><td>GND</td></tr><tr><td>VCC / BL</td><td>3V3</td></tr><tr><td>SCL / SCK</td><td>GPIO12</td></tr><tr><td>SDA / MOSI</td><td>GPIO11</td></tr><tr><td>RST / DC / CS</td><td>GPIO8 / GPIO9 / GPIO10</td></tr></table><p><small>屏幕与板子都是公排针，用母对母杜邦线直插，全程免焊接。SDA/SCL 是 SPI 数据/时钟，不是 I²C。</small></p></section>
-<section><h2>安装之后</h2><ol><li>板子启动后屏幕为纯黑背景（棱镜里即透明），中央是静止的 3D 舞者，下方为舞步名。</li><li>手机连热点 <b>Dance</b>（无密码），打开 <a href="http://192.168.4.1/">http://192.168.4.1/</a>，提示「无互联网」选保持连接。</li><li>网页里选一套舞步、点「播放 · PLAY」：板子与手机 canvas 用同一相位同步演出；手机下方可看逐条标准要领与权威出处。</li><li>若棱镜里字左右反或上下颠倒，在「PRISM IMAGING」里换一种翻转；斜看压扁用两条校准滑杆。BOOT 键短按播放，长按换下一套。</li></ol></section>
+<section><h2>安装之后</h2><ol><li>板子启动后屏幕为纯黑背景（棱镜里即透明），中央是 3D 舞者，下方为舞步名；<b>默认自动循环轮播六套</b>（每套 2 个周期）。</li><li>手机连热点 <b>Dance</b>（无密码），打开 <a href="http://192.168.4.1/">http://192.168.4.1/</a>，提示「无互联网」选保持连接。</li><li>网页里选一套舞步、点「播放 · PLAY」：板子与手机 canvas 用同一相位同步演出，自动轮播暂停 60 秒；手机下方可看逐条标准要领与权威出处，「自动轮播 AUTO」可随时开关。</li><li>若棱镜里字左右反或上下颠倒，在「PRISM IMAGING」里换一种翻转；斜看压扁用两条校准滑杆。BOOT 键短按播放，长按换下一套。</li></ol></section>
 <section><h2>源码构建</h2><p><small>Arduino CLI 安装 <code>esp32:esp32@3.2.1</code> 与 Adafruit GFX 1.13.0 / ST7735-ST7789 1.12.0 / BusIO 1.17.4，运行 <code>python3 scripts/build.py</code>；也可用 Arduino IDE 打开 <code>Dance/Dance.ino</code>，选 ESP32S3 Dev Module、16MB Flash、OPI PSRAM、Huge APP。<code>scripts/dance_data.py</code> 可重建关键帧数据，<code>scripts/gen_dance_preview.py</code> 可重出界面图。</small></p></section>
-<p><a href="https://github.com/CalvertPom/cyber-dance">源码、完整说明与问题反馈</a> · <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a></p><small>V1.0 · MIT · 本项目为经典舞步的 3D 显示与文化致敬演示，非官方编舞教材 · 无云服务</small></main></html>
+<p><a href="https://github.com/CalvertPom/cyber-dance">源码、完整说明与问题反馈</a> · <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a></p><small>V2.0 · MIT · 本项目为经典舞步与「鸡你太美」网络文化模因的 3D 显示与致敬演示，非官方编舞教材 · 无云服务</small></main></html>
 '''
 w("docs/index.html", INDEX)
 
 # ---------- README ----------
-README = '''# 舞 · 3D 舞者 (Dance / Prism Stage)
-
-ESP32-S3-N16R8 + ST7789 240×240 的**分棱镜 3D 舞者**：屏幕纯黑在棱镜里就是透明，
-画面里只有一个 **深蓝色西装、黑色 fedora 礼帽、白衬衫黑领带**的 3D 小人，没有舞台、地面、光晕或任何多余元素。
-手机连热点选 **Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous** 五套舞步并点「播放」，
-板子与手机 canvas 用同一套骨骼关键帧、同一相位同步演出；手机额外给出标准要领与权威出处。
-
-- **热点**：`Dance`（无密码）→ `http://192.168.4.1`
-- **五套标准舞步**（各 8 个关键帧，3.2~4.0 秒循环）：Thriller（僵尸步直膝刚性、爪手、头向右急抽）、
-  Moonwalk（backslide 四相位，滑动脚全掌贴地、支撑脚抬跟、头部高度冻结）、马步前移（低重心半蹲、heel-toe 前行）、
-  Wave 电流（指→腕→肘→肩→胸顺序波，每拍只有一个关节在峰值）、
-  Dangerous（抓帽檐 / lunge 弓步 / 机械转身 / snake 扭身 / point 定格）
-- **权威资料**：CNN《Thriller at 40》、NBC Motown 25、dancesensei《How to Moonwalk: 4-Stage Guide》、
-  Howcast 系列教学、KnowTheSteps《Side Glide》、udansa 手臂 Wave 8 拍表、1993 全美音乐奖首演、
-  US 5,255,452 专利（辨误：anti-gravity lean 是原地定格，非前移步法）
-- **3D 引擎**：28 维姿势参数 → 层级骨骼正向运动学（躯干/头/礼帽/肩/上臂/前臂/手/大腿/小腿/脚踝）→
-  面片透视投影 → 朗伯光照 `0.30+0.70|d|` → 深度排序填充，25 FPS
-- **三端同构**：`dance_data.py` 单一数据源生成 `dance_data.h`（固件）与 `poses_js.txt`（网页），
-  `gen_dance_preview.py` 直接 import；固件 C++ / 网页 JS / 界面图模拟器画面严格一致
-- **手机专属**：逐条动作要领、权威出处、周期与关键帧数，外加成像校准区
-- **成像**：一次反射式分棱镜 = 水平镜像，默认 `flip=1` 整帧**水平镜像补偿**；
-  可选 不翻转 / 180° / 垂直镜像，另有垂直拉伸与上下平移校准（`prismWarp` / `prismShift`）
-- **字节序**：`frameOut()` 统一 `__builtin_bswap16`，帧缓冲小端 RGB565 → 推屏大端，直接看 LCD 也不偏色
-- **BOOT 键**：短按播放，长按换下一套舞步
-
-## 目录
-| 路径 | 内容 |
-| --- | --- |
-| `舞-一键包/` | 给朋友的一键烧录包（esptool + 16MB 合并镜像 + 四段固件 + 界面图 + 源码） |
-| `舞-从买到玩.html` | 从买配件、接线、烧录到手机操作、五套舞步与分棱镜成像的图文指引 |
-| `界面图/` | 待机 + 五套 × 8 关键帧共 41 张屏幕画面、5 张分解条、成像对照、总览、手机控制台、网页离线预览 |
-| `dance-source/` | 完整 Arduino 工程与生成脚本 |
-| `cyber-dance/` | GitHub 同步仓库（源码、CI、Pages、Release） |
-
-## 硬件与编译
-接线：`SCK=12 MOSI=11 CS=10 DC=9 RST=8 BL/VCC=3V3 GND=GND`
-编译参数：`esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=huge_app`，
-合并镜像写 `0x0`。详见 `舞-一键包/源码/编译烧录说明.txt`。
-
-本项目为 Michael Jackson 经典舞步的 3D 显示与文化致敬演示，动作要领整理自公开教学与媒体报道，非官方编舞教材。
-'''
+README = open(os.path.join(DEST, "README.md"), encoding="utf-8").read()
 w("README.md", README)
 w("LICENSE", """MIT License
 
@@ -226,15 +186,20 @@ jobs:
           ls -la dance-firmware.zip
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: 舞 Dance V1.0 · 3D 舞者
+          tag_name: v2.0.0
+          name: 舞 Dance V2.0 · 3D 舞者 / 6 套 / 自动轮播
           body: |
-            V1.0 首发：深蓝西装 + 黑礼帽 3D 小人，纯黑透明背景无多余元素。
-            五套标准舞步（Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous）各 8 关键帧，
+            V2.0：更精致的 3D 表现——真透视投影 + 每套专属相机角度（太空步 62° 侧后 3/4 视角让后滑可读、
+            Wave 严格正面、马步前移俯视 14°）、8 面棱柱肢体、半兰伯特光照 + 高光、12×8 球面篮球；
+            造型换为中分银灰发 / 银项链 / 黑上衣 / 白背带灰背带裤 / 手拿篮球，纯黑透明背景无多余元素。
+            上电默认自动循环轮播六套舞步（手动选舞暂停 60 秒）。
+            新增第六套「鸡你太美」篮球舞（接球→胯下运球→铁山靠→顶胯背带→持球定格），
+            依据维基百科「蔡徐坤篮球视频事件」与 NBA 2019 新春贺岁宣传片等权威资料。
+            原五套（Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous）各 8 关键帧，
             按 CNN / dancesensei / Howcast / KnowTheSteps / udansa 等权威资料逐拍设计。
 
-            板子与手机 canvas 用 dance_data.py 生成的同一份关键帧与层级骨骼正向运动学复算，
-            画面严格一致；手机额外显示逐条标准要领与权威出处。
+            板子与手机 canvas 用 dance_data.py 生成的同一份 31 维关键帧与层级骨骼正向运动学复算，
+            画面严格一致（已做面数与投影坐标同构校验）；手机额外显示逐条标准要领与权威出处。
 
             成像沿用分棱镜项目结论：一次反射式棱镜只做左右（水平）镜像，默认 flip=1 整帧水平
             镜像补偿；frameOut() 统一 __builtin_bswap16，小端 RGB565 帧缓冲转推屏大端，
@@ -359,19 +324,23 @@ for token in ("__builtin_bswap16", "xLut", "yLut", "renderMesh", "prismWarp", "p
               "DANCE_PERIOD_MS", "samplePose", "drawFigure", "FIG_SCALE"):
     check(token in ino, "Missing implementation token: " + token)
 check("pixel format: fb little-endian" in ino, "serial log must state pixel format")
-for token in ("#define NP 28", "#define NF 8", "#define ND 5",
-              "DANCE_PERIOD_MS[5] = {4000,3200,3200,3600,4000}"):
+for token in ("#define NP 31", "#define NF 8", "#define ND 6",
+              "DANCE_PERIOD_MS[6] = {4000,3200,3200,3600,4000,4000}"):
     check(token in datah, "Missing dance data token: " + token)
-check("C_SUIT" in datah and "C_HAT" in datah and "C_SHIRT" in datah and "C_TIE" in datah,
-      "navy suit / black fedora / white shirt / black tie palette required")
-for act in ("act=dance&id=", "act=play", "act=stop", "act=flip&v=",
+check("DANCE_CAM[6][3]" in datah, "per-routine camera angles required (V2.0)")
+for token in ("C_HAIR", "C_SILVER", "C_TOP", "C_STRAP", "C_BALL", "C_BALLLINE"):
+    check(token in datah, "silver hair / silver necklace / black top / white strap / basketball palette required: " + token)
+for token in ("AUTO_LOOPS", "AUTO_HOLD_MS", "autoCycle", "autoHoldUntil", "FOCL"):
+    check(token in ino, "auto loop / true perspective token required: " + token)
+check("act=auto&v=" in web and "自动轮播" in web, "web must expose auto loop control")
+for act in ("act=dance&id=", "act=play", "act=stop", "act=auto&v=", "act=flip&v=",
             "act=warp&v=", "act=shift&v=", "act=cal"):
     check(act in web or act in ino, "Missing action: " + act)
 check("分棱镜" in guide and "flip=1" in guide, "guide must describe prism imaging / flip=1")
 check("__builtin_bswap16" in guide, "guide must document pixel byte order")
-for cn in ("颤栗", "太空步", "马步前移", "电流", "危险"):
+for cn in ("颤栗", "太空步", "马步前移", "电流", "危险", "鸡你太美"):
     check(cn in guide, "guide missing routine: " + cn)
-for en in ("Thriller", "Moonwalk", "Dangerous", "Wave"):
+for en in ("Thriller", "Moonwalk", "Dangerous", "Wave", "鸡你太美"):
     check(en in readme, "README missing routine: " + en)
 check('act == "again"' in ino, "again action must be handled in firmware")
 check("dancesensei" in readme and "Howcast" in guide, "authority sources required")
@@ -387,8 +356,10 @@ for p in parts:
     check((root / "docs" / p["path"]).exists(), "manifest missing " + p["path"])
 for img in ("ui-overview.png", "web-ui.png", "screen-idle.png",
             "screen-thriller-f1.png", "screen-moonwalk-f0.png", "screen-horse-glide-f2.png",
-            "screen-wave-f3.png", "screen-dangerous-f0.png", "strip-thriller.png",
+            "screen-wave-f3.png", "screen-dangerous-f0.png",
+            "screen-ji-ni-tai-mei-f0.png", "strip-thriller.png",
             "strip-moonwalk.png", "strip-horse-glide.png", "strip-wave.png", "strip-dangerous.png",
+            "strip-ji-ni-tai-mei.png",
             "screen-lcd-hmirror.png", "screen-prism-result.png"):
     check((root / "docs" / "images" / img).exists(), "missing interface image: " + img)
 check(len(list((root / "docs" / "firmware").glob("*.bin"))) == 4, "four flash segments required")
@@ -398,7 +369,7 @@ if errors:
     for e in errors:
         print(" -", e)
     raise SystemExit(1)
-print("OK: pins, flip=1, byte order, five routines, keyframe data, images, manifest, firmware, bat encoding are consistent")
+print("OK: pins, flip=1, byte order, six routines, V2.0 camera/auto/perspective, images, manifest, firmware, bat encoding are consistent")
 '''
 w("scripts/test.py", TEST_PY)
 

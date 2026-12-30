@@ -41,9 +41,9 @@ figcaption{font-size:13.5px;color:#5c6675;margin-top:8px;line-height:1.65;text-a
 @media print{body{margin:0;max-width:none;font-size:12.5px}h2{break-after:avoid}table,.note,.warn,.danger,.good,figure{break-inside:avoid}a{color:inherit}.toc{display:none}}
 """
 
-EN = ["thriller", "moonwalk", "horse-glide", "wave", "dangerous"]
-NUMS = ["①", "②", "③", "④", "⑤"]
-PICK = [1, 0, 2, 3, 0]
+EN = ["thriller", "moonwalk", "horse-glide", "wave", "dangerous", "ji-ni-tai-mei"]
+NUMS = ["①", "②", "③", "④", "⑤", "⑥"]
+PICK = [1, 0, 2, 3, 0, 0]
 
 
 def esc(s): return H.escape(str(s), quote=False)
@@ -64,7 +64,7 @@ def dance_sections():
 <figcaption>分解条：本套舞步 8 个关键帧按顺序展开，帧间线性插值后循环播放。</figcaption></figure>
 </div>
 <figure><img src="界面图/strip-%s.png" alt="%s 八帧分解">
-<figcaption>%s · 8 关键帧分解（周期 %d ms，25 FPS）。</figcaption></figure>
+<figcaption>%s · 8 关键帧分解（周期 %d ms，21 FPS，专属相机角度）。</figcaption></figure>
 <h4>动作标准要领</h4>
 <ol>%s</ol>
 <div class="note"><b>权威出处：</b>%s</div>
@@ -76,19 +76,20 @@ def dance_sections():
 
 BODY = r"""
 <h1>舞 · 3D 舞者：从买到玩</h1>
-<p>版本：V1.0 · 适用于 <b>ESP32-S3 N16R8（16MB Flash + 8MB PSRAM）+ 1.54 英寸 ST7789 240×240 SPI 屏</b>，
+<p>版本：V2.0 · 适用于 <b>ESP32-S3 N16R8（16MB Flash + 8MB PSRAM）+ 1.54 英寸 ST7789 240×240 SPI 屏</b>，
 透过<b>分棱镜</b>观察。屏幕<b>纯黑背景在棱镜里就是透明</b>，画面里只有一个 3D 小人：
-<b>深蓝色西装、黑色礼帽（fedora）、白衬衫黑领带</b>，没有舞台、地面、光晕或任何多余元素。
-手机连热点后可选 <b>Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous</b> 五套舞步，点「播放」，
+<b>中分银灰发、银色项链、黑色上衣、白色背带的灰色背带裤，手拿篮球</b>，没有舞台、地面、光晕或任何多余元素。
+上电<b>默认自动循环轮播</b>六套舞步；手机连热点后可选
+<b>Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous / 鸡你太美</b> 六套舞步，点「播放」，
 板子与手机 canvas 用<b>同一套骨骼关键帧、同一相位</b>同步演出；手机另外显示每套舞步的
 <b>标准要领与权威出处</b>。本指引与全部图片都在本地，双击即可离线阅读。</p>
 
 <figure><img src="界面图/ui-overview.png" alt="界面总览">
-<figcaption>界面总览：五套标准舞步的 3D 画面、待机定格，以及分棱镜成像前后对照。</figcaption></figure>
+<figcaption>界面总览：六套标准舞步的 3D 画面（各取代表帧），以及分棱镜成像前后对照。</figcaption></figure>
 
 <div class="toc"><b>目录：</b>
 <a href="#buy">一、从买到接线</a><a href="#flash">二、一键烧录</a><a href="#play">三、手机怎么玩</a>
-<a href="#routines">四、五套舞步详解</a><a href="#prism">五、成像与颜色</a>
+<a href="#routines">四、六套舞步详解</a><a href="#prism">五、成像与颜色</a>
 <a href="#tech">六、3D 技术实现</a><a href="#files">七、文件与源码</a></div>
 
 <h2 id="buy">一、从买到接线</h2>
@@ -123,21 +124,25 @@ BL  = 3V3   VCC = 3V3    GND = GND  BOOT = 板载 IO0</pre>
 <li>手机 WiFi 连到 <b>Dance</b>（开放网络，无密码）。</li>
 <li>浏览器打开 <b>http://192.168.4.1</b>。</li>
 <li>在「舞步 / ROUTINES」里选一套，点 <b>播放 · PLAY</b>；板子与手机同步开始 3D 演出，
-下方英文舞步名与板子一致。</li>
-<li><b>再来一次</b> 从头播放，<b>停止</b> 回到待机定格；板载 <b>BOOT 键短按</b> 播放、<b>长按</b> 换下一套。</li>
+下方英文舞步名与板子一致。手动选舞后<b>自动轮播暂停 60 秒</b>，随后恢复轮播。</li>
+<li><b>再来一次</b> 从头播放，<b>停止</b> 暂停，<b>自动轮播 AUTO</b> 开关可随时开启/关闭；
+板载 <b>BOOT 键短按</b> 播放、<b>长按</b> 换下一套。</li>
 <li>手机比板子多显示：该舞步的<b>标准要领（逐条）</b>、<b>权威出处</b>、周期与关键帧数，以及成像校准区。</li>
 </ol>
 <figure><img src="界面图/web-ui.png" alt="手机控制台示意">
-<figcaption>手机控制台示意：上半是同步的 3D 画面，中部是五套舞步与播放控制，下部是舞步详解与成像校准。</figcaption></figure>
+<figcaption>手机控制台示意：上半是同步的 3D 画面，中部是六套舞步与播放控制，下部是舞步详解与成像校准。</figcaption></figure>
 <div class="note"><b>接口（供二次开发）：</b><code>/s</code> 返回
-<code>{"d","pl","t","per","flip","warp","shift","fps"}</code>（当前舞步、播放中、已播毫秒、周期、翻转、几何校准、帧率）；
-<code>/a?act=dance&amp;id=0..4</code> 选并播放，<code>play</code> / <code>again</code> 重播，<code>stop</code> 停止，
+<code>{"d","pl","t","per","auto","hold","flip","warp","shift","fps"}</code>（当前舞步、播放中、已播毫秒、周期、自动轮播、剩余暂停秒数、翻转、几何校准、帧率）；
+<code>/a?act=dance&amp;id=0..5</code> 选并播放，<code>play</code> / <code>again</code> 重播，<code>stop</code> 停止，
+<code>auto&amp;v=0|1</code> 自动轮播开关，
 <code>flip&amp;v=</code> / <code>warp&amp;v=</code> / <code>shift&amp;v=</code> / <code>cal</code> 做分棱镜校准。</div>
 
-<h2 id="routines">四、五套舞步详解</h2>
-<p>每套舞步按权威资料逐拍设计 <b>8 个关键帧</b>，线性插值成连续循环（3.2~4.0 秒一轮），
-由 <b>28 维姿势参数</b>驱动层级骨骼：躯干 / 头 / 礼帽倾斜 / 双肩耸动 / 上臂与前臂 / 手掌 / 大腿与小腿 / 脚踝，
-共 5 套 × 8 帧。以下「动作标准要领」与「权威出处」在手机网页上也可逐条查看。</p>
+<h2 id="routines">四、六套舞步详解</h2>
+<p>每套舞步按权威资料逐拍设计 <b>8 个关键帧</b>，按舞步质感选用 <b>线性 / Catmull-Rom / smoothstep / 定格缓动</b>
+插值成连续循环（3.2~4.0 秒一轮），由 <b>31 维姿势参数</b>驱动层级骨骼：
+躯干 / 头 / 发型 / 双肩耸动 / 上臂与前臂 / 手掌 / 大腿与小腿 / 脚踝 / 篮球球心，
+共 6 套 × 8 帧；每套有<b>专属相机角度</b>（太空步取 62° 侧后 3/4 视角让后滑可读、Wave 严格正面、
+马步前移俯视 14°）。以下「动作标准要领」与「权威出处」在手机网页上也可逐条查看。</p>
 """ + dance_sections() + r"""
 
 <h2 id="prism">五、成像与颜色</h2>
@@ -151,9 +156,9 @@ LCD 原始输出上字左右相反但上下正常；透过棱镜看到的就是<
 <div class="warn">
 <b>关于颜色：</b>帧缓冲是标准小端 RGB565，推屏前 <code>frameOut()</code> 统一 <code>__builtin_bswap16</code>
 转成大端再交给 <code>SPI.writeBytes()</code>，与既有项目 <code>BSWAP16</code> 一致；少了这步会出现整帧彩虹油膜色。
-配色按 MJ 标志性造型取：深蓝西装 <code>#1B2A5B</code> / 受光 <code>#2A3E7A</code>、
-黑毛毡礼帽 <code>#202828</code> + 黑缎带、白衬衫 <code>#E8E4D8</code>、黑领带 <code>#101018</code>、
-肤色 <code>#C9976B</code>、白发亮度不过曝。<b>纯黑背景在棱镜里即透明，不画光晕、地面、舞台或任何多余装饰。</b>
+配色按「唱、跳、Rap、篮球」标志造型取：银灰发 <code>#C9D2D6</code>、银项链 <code>#D8E4E8</code>、
+黑上衣 <code>#21282A</code> / 受光 <code>#394850</code>、灰背带裤、白背带 <code>#E5EFF0</code>、
+篮球 <code>#ED7A29</code> + 深棕沟槽、肤色 <code>#C9976B</code>。<b>纯黑背景在棱镜里即透明，不画光晕、地面、舞台或任何多余装饰。</b>
 </div>
 <div class="shots">
 <figure><img src="界面图/screen-lcd-hmirror.png" alt="LCD 原始输出">
@@ -167,13 +172,16 @@ LCD 原始输出上字左右相反但上下正常；透过棱镜看到的就是<
 <li><b>单一数据源：</b><code>dance_data.py</code> 生成 <code>Dance/dance_data.h</code>（C 宏 + 关键帧数组）与
 <code>poses_js.txt</code>（注入 <code>web.h</code>），<code>gen_dance_preview.py</code> 直接 import 它；
 固件 C++ / 网页 JS / 界面图模拟器三端严格同构，画面一致。</li>
-<li><b>层级骨骼正向运动学：</b>躯干 → 头 → 礼帽、躯干 → 肩 → 上臂 → 前臂 → 手、躯干 → 髋 → 大腿 → 小腿 → 脚，
-逐级乘旋转矩阵；<code>yaw / pitch / roll</code> 与 <code>hatTilt / shrug / elbow / knee / ankle</code> 等共 28 个通道。</li>
-<li><b>3D 面片渲染：</b>人物由长方体、棱柱、帽冠与帽檐环、鞋等面片组成，透视投影
-<code>s = 1 - 0.0016*Z</code>、法线点乘光源 <code>-0.42/-0.55/0.72</code> 的朗伯光照
-<code>0.30+0.70|d|</code>，按深度排序后填充，带顶部高光与阴影面，25 FPS。</li>
-<li><b>节奏：</b><code>DANCE_PERIOD_MS[5] = {4000, 3200, 3200, 3600, 4000}</code>，
-相位 = <code>(millis() - startMs) % period</code>，在 8 个关键帧间线性插值，循环播放不跳帧。</li>
+<li><b>相机与真透视：</b>每套舞步 <code>CAM[6]</code> 给出 yaw / pitch / zoom，先按 yaw 绕 Y 轴、pitch 绕 X 轴
+旋转角色空间，再用 <code>s = FOCL/(FOCL+Z) * zoom</code> 投影（FOCL=260），近大远小真实；
+这是 V2.0 「不够 3D」的主要改进。</li>
+<li><b>层级骨骼正向运动学：</b>躯干 → 头 → 发型、躯干 → 肩 → 上臂 → 前臂 → 手、躯干 → 髋 → 大腿 → 小腿 → 脚，
+逐级乘旋转矩阵；<code>yaw / pitch / roll</code> 与 <code>shrug / elbow / knee / ankle / ballX,Y,Z</code> 共 31 个通道。</li>
+<li><b>3D 面片渲染：</b>肢体用 <b>8 面棱柱</b>（带侧面明暗）、头部用面片盒、篮球用 12×8 球面网格加沟槽；
+半兰伯特光照 <code>0.42 + 0.58*(0.5+0.5*d)</code> 加高光项，按深度排序后填充，21 FPS。</li>
+<li><b>节奏：</b><code>DANCE_PERIOD_MS[6] = {4000, 3200, 3200, 3600, 4000, 4000}</code>，
+相位 = <code>(millis() - startMs) % period</code>，按每套 <code>ease</code> 在 8 个关键帧间插值，循环播放不跳帧；
+上电默认每套播 2 个周期后自动切下一套（<code>AUTO_LOOPS=2</code>），手动干预暂停 60 秒。</li>
 <li><b>字节序与帧缓冲：</b>两块 240×240×2 帧缓冲（内部 RAM + PSRAM），
 <code>frameOut()</code> 处理 <code>xLut / yLut</code>（镜像 + 拉伸 + 上下位移）后整帧 <code>__builtin_bswap16</code> 推屏。</li>
 </ul>
@@ -182,7 +190,7 @@ LCD 原始输出上字左右相反但上下正常；透过棱镜看到的就是<
 <ul>
 <li><code>舞-一键包/</code>：<code>一键烧录.bat</code>、<code>esptool.exe</code>、<code>dance-merged-16MB.bin</code>、
 四段固件、<code>先看我.txt</code>、<code>工具下载/</code>、<code>界面图/</code>、<code>源码/</code>、本说明。</li>
-<li><code>界面图/</code>：41 张屏幕画面（待机 + 五套 × 8 关键帧）、5 张分解条、成像对照、总览、手机控制台、网页离线预览、硬件矢量图。</li>
+<li><code>界面图/</code>：49 张屏幕画面（待机 + 六套 × 8 关键帧）、6 张分解条、成像对照、总览、手机控制台、网页离线预览、硬件矢量图。</li>
 <li><code>dance-source/</code>：完整 Arduino 工程（<code>Dance/</code>）、<code>dance_data.py</code>、
 <code>inject_poses.py</code>、<code>gen_dance_preview.py</code>、<code>gen_dance_ui.py</code>、
 <code>gen_dance_doc.py</code>、<code>build_dance_pkg.py</code>、<code>build_dance_repo.py</code>、
@@ -190,7 +198,7 @@ LCD 原始输出上字左右相反但上下正常；透过棱镜看到的就是<
 <li><code>cyber-dance/</code>：GitHub 仓库镜像（源码、CI、Pages、Release 素材）；在线说明页见仓库 Pages。</li>
 </ul>
 <div class="good">
-<b>玩得开心。</b>本项目为 Michael Jackson 经典舞步的 3D 显示与文化致敬演示，
+<b>玩得开心。</b>本项目为 Michael Jackson 经典舞步与「鸡你太美」网络文化模因的 3D 显示与致敬演示，
 动作要领与出处整理自公开教学与媒体报道，非官方编舞教材；服装与人物形象为原创低多边形演绎。
 </div>
 """

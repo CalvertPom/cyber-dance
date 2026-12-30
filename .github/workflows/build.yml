@@ -46,15 +46,20 @@ jobs:
           ls -la dance-firmware.zip
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: 舞 Dance V1.0 · 3D 舞者
+          tag_name: v2.0.0
+          name: 舞 Dance V2.0 · 3D 舞者 / 6 套 / 自动轮播
           body: |
-            V1.0 首发：深蓝西装 + 黑礼帽 3D 小人，纯黑透明背景无多余元素。
-            五套标准舞步（Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous）各 8 关键帧，
+            V2.0：更精致的 3D 表现——真透视投影 + 每套专属相机角度（太空步 62° 侧后 3/4 视角让后滑可读、
+            Wave 严格正面、马步前移俯视 14°）、8 面棱柱肢体、半兰伯特光照 + 高光、12×8 球面篮球；
+            造型换为中分银灰发 / 银项链 / 黑上衣 / 白背带灰背带裤 / 手拿篮球，纯黑透明背景无多余元素。
+            上电默认自动循环轮播六套舞步（手动选舞暂停 60 秒）。
+            新增第六套「鸡你太美」篮球舞（接球→胯下运球→铁山靠→顶胯背带→持球定格），
+            依据维基百科「蔡徐坤篮球视频事件」与 NBA 2019 新春贺岁宣传片等权威资料。
+            原五套（Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous）各 8 关键帧，
             按 CNN / dancesensei / Howcast / KnowTheSteps / udansa 等权威资料逐拍设计。
 
-            板子与手机 canvas 用 dance_data.py 生成的同一份关键帧与层级骨骼正向运动学复算，
-            画面严格一致；手机额外显示逐条标准要领与权威出处。
+            板子与手机 canvas 用 dance_data.py 生成的同一份 31 维关键帧与层级骨骼正向运动学复算，
+            画面严格一致（已做面数与投影坐标同构校验）；手机额外显示逐条标准要领与权威出处。
 
             成像沿用分棱镜项目结论：一次反射式棱镜只做左右（水平）镜像，默认 flip=1 整帧水平
             镜像补偿；frameOut() 统一 __builtin_bswap16，小端 RGB565 帧缓冲转推屏大端，

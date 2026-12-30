@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""「舞」屏幕画面模拟器：与固件 / 网页同构的骨骼 FK + 3D 面片渲染。
+"""「舞」屏幕画面模拟器：与固件 / 网页同构的骨骼 FK + 相机 + 透视 + 3D 面片渲染。
 直接 import dance_data.py（单一数据源），输出 assets/screen-*.png，供界面图与说明文档引用。
 """
 import os, re, math
@@ -12,8 +12,10 @@ os.makedirs(OUT, exist_ok=True)
 W = H = 240
 STAGE_CX = STAGE_CY = 120
 FIG_SCALE = 1.20
+FOCL = 560.0
+CAM_PIVOT_Y = -10.0
 PI = 3.14159265
-NP, NF = DD.NP, DD.NF
+NP, NF, ND = DD.NP, DD.NF, DD.ND
 I = DD.IDX
 SK = DD.SKEL
 
@@ -58,17 +60,28 @@ class FB:
         im = Image.new("RGB", (W, H)); im.putdata([rgb565_to_888(c) for c in self.b]); return im
 
 fb = FB()
-MAXV, MAXF = 640, 400
+MAXV, MAXF = 1200, 800
 MV, MF = [], []
 gScale, gYShift = 1.0, 0.0
+camYaw = camPitch = 0.0
+camZoom = 1.0
 
 def shade_col(col, f):
     r, g, b = unpack(col)
     return (min(31, int(r * f)) << 11) | (min(63, int(g * f)) << 5) | min(31, int(b * f))
 
+def cam_apply(v):
+    y = v[1] - CAM_PIVOT_Y
+    cy, sy = math.cos(camYaw), math.sin(camYaw)
+    X, Z = v[0] * cy + v[2] * sy, -v[0] * sy + v[2] * cy
+    cp, sp = math.cos(camPitch), math.sin(camPitch)
+    Y2, Z2 = y * cp - Z * sp, y * sp + Z * cp
+    return (X, Y2 + CAM_PIVOT_Y, Z2)
+
 def mv(x, y, z):
     if len(MV) >= MAXV: return len(MV) - 1
-    MV.append((x * gScale, y * gScale + gYShift, z * gScale))
+    v = cam_apply((x * gScale, y * gScale + gYShift, z * gScale))
+    MV.append(v)
     return len(MV) - 1
 
 def mf(a, b, c, d, col):
@@ -101,15 +114,17 @@ def render_mesh():
         lit = 0.42
         if ln > 0.0001:
             d = (nx*LX + ny*LY + nz*LZ) / ln
-            lit = 0.30 + 0.70 * abs(d)
-            if d < 0: lit *= 0.82
+            wrap = .5 + .5 * d
+            lit = .24 + .84 * wrap
+            if d < 0: lit *= .90
+            lit += .10 * (wrap ** 8)
         cc = shade_col(col, lit)
         xs, ys = [], []
         for i in range(n):
             p = MV[v[i]]
-            s = max(0.45, 1.0 - p[2] * 0.0016)
+            s = max(.50, min(1.55, FOCL / (FOCL + p[2])))
             xs.append(int(STAGE_CX + p[0] * s))
-            ys.append(int(STAGE_CY + (p[1] - 0.60 * p[2]) * s))
+            ys.append(int(STAGE_CY + p[1] * s))
         fill_poly(xs, ys, n, cc)
     MV.clear(); MF.clear()
 
@@ -133,7 +148,7 @@ def limbDir(az, ax):
     return (-math.sin(b)*math.cos(a), math.cos(b)*math.cos(a), math.sin(a))
 
 gYaw = gPitch = gRoll = gTx = gTy = gTz = 0.0
-gHeadYaw = gHeadPitch = gHeadRoll = gHatTilt = 0.0
+gHeadYaw = gHeadPitch = gHeadRoll = 0.0
 gHeadC = (0, 0, 0)
 
 def RW(v):
@@ -147,38 +162,77 @@ def mw(v): return mv(v[0], v[1], v[2])
 def mwR(v): return mw(RW(v))
 def mwH(v): return mw(RW(RH(v)))
 
-def addBox(a, b, w, d, col):
+def addLimb(a, b, w, d, col, N=8):
     dir = vn(vs(b, a))
-    ref = (0, -1, 0) if abs(dir[1]) < 0.9 else (0, 0, -1)
+    ref = (0, -1, 0) if abs(dir[1]) < .9 else (0, 0, -1)
     u = vm(vn(vc(dir, ref)), w/2)
     v = vm(vn(vc(dir, u)), d/2)
-    q = [mw(va(va(a, u), v)), mw(va(vs(a, u), v)),
-         mw(vs(vs(a, u), v)), mw(vs(va(a, u), v)),
-         mw(va(va(b, u), v)), mw(va(vs(b, u), v)),
-         mw(vs(vs(b, u), v)), mw(vs(va(b, u), v))]
-    mf(q[0], q[1], q[2], q[3], col); mf(q[4], q[7], q[6], q[5], col)
-    mf(q[0], q[3], q[7], q[4], col); mf(q[1], q[5], q[6], q[2], col)
-    mf(q[0], q[4], q[5], q[1], col); mf(q[3], q[2], q[6], q[7], col)
+    lo, hi = [], []
+    for i in range(N):
+        ang = 2*PI*i/N
+        c = va(vm(u, math.cos(ang)), vm(v, math.sin(ang)))
+        lo.append(mw(va(a, c))); hi.append(mw(va(b, c)))
+    ca, cb = mw(a), mw(b)
+    for i in range(N):
+        j = (i+1) % N
+        mf(lo[i], lo[j], hi[j], hi[i], col)
+        mf(lo[i], lo[j], ca, -1, col)
+        mf(hi[j], hi[i], cb, -1, col)
+
+def addBall(c, R):
+    NU, NV = 12, 8
+    g = []
+    for j in range(NV+1):
+        th = PI*j/NV; rr = R*math.sin(th); yy = -R*math.cos(th)
+        g.append([mw(va(c, (rr*math.cos(2*PI*i/NU), yy, rr*math.sin(2*PI*i/NU)))) for i in range(NU)])
+    for j in range(NV):
+        for i in range(NU):
+            seam = (i == 3 or i == 9 or j == 4)
+            mf(g[j][i], g[j][(i+1) % NU], g[j+1][(i+1) % NU], g[j+1][i],
+               PAL['ballLine'] if seam else (PAL['ballH'] if j < 2 else PAL['ball']))
 
 # ---------------- 姿势采样 ----------------
 def sample_pose(dance, phase):
     f = phase * NF
-    i0 = int(f) % NF; i1 = (i0 + 1) % NF; a = f - math.floor(f)
-    if dance == 0:
-        q = max(0.0, min(1.0, (a - 0.55) / 0.45)); a = q*q*(3-2*q)
-    return [DD.POSES[dance][i0][k]*(1-a) + DD.POSES[dance][i1][k]*a for k in range(NP)]
+    i0 = int(f) % NF
+    a = f - math.floor(f)
+    ease = DD.EASE_ID[dance]
+    if ease == 0:
+        q = max(0.0, min(1.0, (a - .55) / .45)); a = q*q*(3-2*q)
+    elif ease == 2:
+        a = a*a*(3-2*a)
+    p = []
+    for k in range(NP):
+        if ease == 1:
+            im, i1, i2 = (i0-1) % NF, (i0+1) % NF, (i0+2) % NF
+            p0, pm = DD.POSES[dance][i0][k], DD.POSES[dance][im][k]
+            p1, p2 = DD.POSES[dance][i1][k], DD.POSES[dance][i2][k]
+            t, t2, t3 = a, a*a, a*a*a
+            p.append(.5*(2*p0 + (-pm+p1)*t + (2*pm-5*p0+4*p1-p2)*t2 + (-pm+3*p0-3*p1+p2)*t3))
+        else:
+            p.append(DD.POSES[dance][i0][k]*(1-a) + DD.POSES[dance][(i0+1) % NF][k]*a)
+    s = DD.SEC[dance]
+    if s > 0:
+        w = 2*PI*phase
+        p[I['ty']] += s*.9*math.sin(2*w)
+        p[I['roll']] += s*1.4*math.sin(w+.7)
+        p[I['headRoll']] += s*1.2*math.sin(2*w+.4)
+        p[I['armLZ']] += s*1.6*math.sin(2*w+1.1)
+        p[I['armRZ']] -= s*1.6*math.sin(2*w+1.1)
+    return p
 
 # ---------------- 3D 小人 ----------------
 def draw_figure(dance, phase):
     global gScale, gYShift, gYaw, gPitch, gRoll, gTx, gTy, gTz
-    global gHeadYaw, gHeadPitch, gHeadRoll, gHatTilt, gHeadC
+    global gHeadYaw, gHeadPitch, gHeadRoll, gHeadC, camYaw, camPitch, camZoom
     p = sample_pose(dance, phase)
+    camYaw, camPitch, camZoom = rad(DD.CAM[dance][0]), rad(DD.CAM[dance][1]), DD.CAM[dance][2]
     gYaw, gPitch, gRoll = rad(p[I['yaw']]), rad(p[I['pitch']]), rad(p[I['roll']])
     gTx, gTy, gTz = p[I['tx']], p[I['ty']], p[I['tz']]
     gHeadYaw, gHeadPitch, gHeadRoll = rad(p[I['headYaw']]), rad(p[I['headPitch']]), rad(p[I['headRoll']])
-    gHatTilt = rad(p[I['hatTilt']])
     hip = (0, 0, 0); neck = (0, -SK['torso'], 0)
     gHeadC = (0, -SK['torso']-SK['neck']-SK['headH']/2, 0)
+    chest = (0, -SK['torso']*.52, 0)
     shL = va(neck, (-SK['shoulderW'], 2-p[I['shrugL']]*6, 0))
     shR = va(neck, (SK['shoulderW'], 2-p[I['shrugR']]*6, 0))
     hipL, hipR = (-SK['hipW'], 0, 0), (SK['hipW'], 0, 0)
@@ -194,44 +248,57 @@ def draw_figure(dance, phase):
     anL, anR = va(knL, vm(legLf, SK['shin'])), va(knR, vm(legRf, SK['shin']))
     ftL, ftR = rX((0, 0, -1), rad(p[I['ankleL']])), rX((0, 0, -1), rad(p[I['ankleR']]))
     toeL, toeR = va(anL, vm(ftL, SK['foot'])), va(anR, vm(ftR, SK['foot']))
-    gScale, gYShift = FIG_SCALE, 0.0
+    gScale, gYShift = FIG_SCALE * camZoom, 0.0
     MV.clear(); MF.clear()
 
-    addBox(RW(hip), RW(neck), SK['torsoW'], SK['torsoD'], PAL['suit'])
-    addBox(RW(va(neck, (0,-1,0))), RW(va(neck, (0,-SK['neck'],0))), 7, 6, PAL['skin'])
-    zf = -SK['torsoD']/2 - 0.35
-    c0, c1 = (0, -SK['torso']+3, zf), (0, -SK['torso']+18, zf)
-    mf(mwR(va(c0, (-5,0,0))), mwR(va(c0, (5,0,0))),
-       mwR(va(c1, (3,0,0))), mwR(va(c1, (-3,0,0))), PAL['shirt'])
-    mf(mwR(va(c0, (-1.6,1,-.3))), mwR(va(c0, (1.6,1,-.3))),
-       mwR(va(c1, (1.1,4,-.3))), mwR(va(c1, (-1.1,4,-.3))), PAL['tie'])
+    addLimb(RW(hip), RW(chest), SK['torsoW'], SK['torsoD'], PAL['overall'])
+    addLimb(RW(chest), RW(neck), SK['torsoW'], SK['torsoD'], PAL['top'])
+    addLimb(RW(va(neck, (0,-1,0))), RW(va(neck, (0,-SK['neck'],0))), 7, 6, PAL['skin'])
+    zf = -SK['torsoD']/2 - .45
+    mf(mwR((-8, -SK['torso']*.52, zf)), mwR((8, -SK['torso']*.52, zf)),
+       mwR((8, -SK['torso']+8, zf)), mwR((-8, -SK['torso']+8, zf)), PAL['overallH'])
+    mf(mwR((-8.4, -SK['torso']+8, zf-.2)), mwR((8.4, -SK['torso']+8, zf-.2)),
+       mwR((8.4, -SK['torso']+10, zf-.2)), mwR((-8.4, -SK['torso']+10, zf-.2)), PAL['strap'])
+    # 银色项链
+    zn = -SK['torsoD']/2 - .8
+    n0, n1 = mwR((-6.5, -SK['torso']+2, zn)), mwR((-5.2, -SK['torso']+3.2, zn))
+    n2, n3 = mwR((0, -SK['torso']+9.5, zn-.4)), mwR((5.2, -SK['torso']+3.2, zn))
+    n4 = mwR((6.5, -SK['torso']+2, zn))
+    mf(n0, n1, n2, -1, PAL['silver']); mf(n2, n3, n4, -1, PAL['silver'])
+    mf(mwR((-1.5, -SK['torso']+9, zn-.8)), mwR((1.5, -SK['torso']+9, zn-.8)),
+       mwR((0, -SK['torso']+13, zn-.8)), -1, PAL['silverH'])
+    # 白背带 + 银扣
     for s in (-1, 1):
-        mf(mwR((s*1.8, -SK['torso']+2, zf-.2)), mwR((s*8.5, -SK['torso']+10, zf-.2)),
-           mwR((s*4, -SK['torso']+22, zf-.2)), -1, PAL['lapel'])
-    addBox(RW(shL), RW(elL), SK['boxW'], SK['boxD'], PAL['suit'])
-    addBox(RW(elL), RW(wrL), SK['boxW']*.88, SK['boxD']*.88, PAL['suit'])
-    addBox(RW(shR), RW(elR), SK['boxW'], SK['boxD'], PAL['suit'])
-    addBox(RW(elR), RW(wrR), SK['boxW']*.88, SK['boxD']*.88, PAL['suit'])
-    addBox(RW(hipL), RW(knL), SK['boxW']*1.05, SK['boxD'], PAL['pants'])
-    addBox(RW(knL), RW(anL), SK['boxW']*.92, SK['boxD']*.92, PAL['pants'])
-    addBox(RW(hipR), RW(knR), SK['boxW']*1.05, SK['boxD'], PAL['pants'])
-    addBox(RW(knR), RW(anR), SK['boxW']*.92, SK['boxD']*.92, PAL['pants'])
-    addBox(RW(anL), RW(toeL), SK['boxW']*.95, 5, PAL['shoe'])
-    addBox(RW(anR), RW(toeR), SK['boxW']*.95, 5, PAL['shoe'])
-    addBox(RW(va(anL, (0,-2.5,0))), RW(va(anL, (0,.5,0))), SK['boxW']*.9, 5.2, PAL['sock'])
-    addBox(RW(va(anR, (0,-2.5,0))), RW(va(anR, (0,.5,0))), SK['boxW']*.9, 5.2, PAL['sock'])
-    addBox(RW(wrL), RW(hdL), 6, 4, PAL['skin'])
-    addBox(RW(wrR), RW(hdR), 6, 4, PAL['glove'])
-    def fingers(e, dir, col):
+        x1, x2, zb = s*8.0, s*6.0, -SK['torsoD']/2 - 1.0
+        mf(mwR((x1-2.4, -SK['torso']+2, zb)), mwR((x1+2.4, -SK['torso']+2, zb)),
+           mwR((x2+2.4, -SK['torso']*.52, zb)), mwR((x2-2.4, -SK['torso']*.52, zb)), PAL['strap'])
+        mf(mwR((x2-2.8, -SK['torso']*.52+1, zb-.2)), mwR((x2+2.8, -SK['torso']*.52+1, zb-.2)),
+           mwR((x2+2.8, -SK['torso']*.52+4, zb-.2)), mwR((x2-2.8, -SK['torso']*.52+4, zb-.2)), PAL['buckle'])
+    # 四肢
+    addLimb(RW(shL), RW(elL), SK['boxW'], SK['boxD'], PAL['topH'])
+    addLimb(RW(elL), RW(wrL), SK['boxW']*.88, SK['boxD']*.88, PAL['skin'])
+    addLimb(RW(shR), RW(elR), SK['boxW'], SK['boxD'], PAL['topH'])
+    addLimb(RW(elR), RW(wrR), SK['boxW']*.88, SK['boxD']*.88, PAL['skin'])
+    addLimb(RW(hipL), RW(knL), SK['boxW']*1.12, SK['boxD']*1.05, PAL['overall'])
+    addLimb(RW(knL), RW(anL), SK['boxW']*.98, SK['boxD']*.95, PAL['overall'])
+    addLimb(RW(hipR), RW(knR), SK['boxW']*1.12, SK['boxD']*1.05, PAL['overall'])
+    addLimb(RW(knR), RW(anR), SK['boxW']*.98, SK['boxD']*.95, PAL['overall'])
+    addLimb(RW(anL), RW(toeL), SK['boxW']*.95, 5, PAL['shoe'], 6)
+    addLimb(RW(anR), RW(toeR), SK['boxW']*.95, 5, PAL['shoe'], 6)
+    addLimb(RW(va(anL, (0,-2.5,0))), RW(va(anL, (0,.5,0))), SK['boxW']*.9, 5.2, PAL['sock'], 6)
+    addLimb(RW(va(anR, (0,-2.5,0))), RW(va(anR, (0,.5,0))), SK['boxW']*.9, 5.2, PAL['sock'], 6)
+    addLimb(RW(wrL), RW(hdL), 6, 4, PAL['skin'], 6)
+    addLimb(RW(wrR), RW(hdR), 6, 4, PAL['skin'], 6)
+    def fingers(e, dir):
         perp = vn(vc(dir, (0,-1,0)))
         if sum(t*t for t in perp) < .001: perp = (1,0,0)
         for k in (-1,0,1):
             s2 = va(e, vm(perp, k*2.2))
             mf(mwR(va(s2, vm(perp,-.7))), mwR(va(s2, vm(perp,.7))),
                mwR(va(va(s2, vm(perp,.7)), vm(dir,5))),
-               mwR(va(va(s2, vm(perp,-.7)), vm(dir,5))), col)
-    if p[I['handL']] > .5: fingers(hdL, rX(armLf, -rad(8)), PAL['skin'])
-    if p[I['handR']] > .5 and p[I['handR']] < 1.5: fingers(hdR, rX(armRf, -rad(8)), PAL['glove'])
+               mwR(va(va(s2, vm(perp,-.7)), vm(dir,5))), PAL['skin'])
+    if p[I['handL']] > .5: fingers(hdL, rX(armLf, -rad(8)))
+    if p[I['handR']] > .5 and p[I['handR']] < 3.5: fingers(hdR, rX(armRf, -rad(8)))
     # 头
     ha, hb = va(gHeadC, (0,SK['headH']/2,0)), va(gHeadC, (0,-SK['headH']/2,0))
     hdir = vn(vs(hb, ha))
@@ -243,30 +310,27 @@ def draw_figure(dance, phase):
     mf(qh[0],qh[1],qh[2],qh[3],PAL['skinD']); mf(qh[4],qh[7],qh[6],qh[5],PAL['skin'])
     mf(qh[0],qh[3],qh[7],qh[4],PAL['skin']); mf(qh[1],qh[5],qh[6],qh[2],PAL['skin'])
     mf(qh[0],qh[4],qh[5],qh[1],PAL['skin']); mf(qh[3],qh[2],qh[6],qh[7],PAL['skin'])
-    # 黑 fedora
-    N = 12; yBrim = gHeadC[1] - SK['headH']/2 - 3.0
-    bo, bi, cb, ct = [], [], [], []
+    # 银灰中分发
+    N = 10; yTop = gHeadC[1]-SK['headH']/2-SK['hairH']; yBot = gHeadC[1]-SK['headH']/2+1
+    top, bot = [], []
     for i in range(N):
         a2 = 2*PI*i/N; ca, sa = math.cos(a2), math.sin(a2)
-        yb = yBrim + ((-.8 if sa > 0 else 1.4)*.6)
-        bo.append(mwH((SK['brimR']*ca, yb, SK['brimR']*sa)))
-        bi.append(mwH((SK['crownR']*ca, yb, SK['crownR']*sa)))
-        cb.append(mwH((SK['crownR']*ca, yb-.6, SK['crownR']*sa)))
-        pinch = .86 if (sa < -.3 and abs(ca) > .4) else 1.0
-        ct.append(mwH((SK['crownR']*.88*ca*pinch, yb-SK['crownH'], SK['crownR']*.88*sa)))
+        top.append(mwH((SK['hairR']*.72*ca, yTop+1.5*(1-sa*sa), SK['hairR']*.72*sa)))
+        bot.append(mwH((SK['hairR']*ca, yBot, SK['hairR']*sa)))
     for i in range(N):
-        j = (i+1)%N
-        mf(bo[i],bo[j],bi[j],bi[i],PAL['hat']); mf(bi[i],bi[j],bo[j],bo[i],PAL['hatD'])
-        mf(cb[i],cb[j],ct[j],ct[i],PAL['hat']); mf(bo[i],bi[i],bi[j],bo[j],PAL['hatD'])
-    ctr = mwH((0, yBrim-SK['crownH']+2, 0))
-    for i in range(N): mf(ct[i], ct[(i+1)%N], ctr, -1, PAL['hatH'])
-    for i in range(N):
-        j = (i+1)%N; a2 = 2*PI*i/N; ca, sa = math.cos(a2), math.sin(a2)
-        yb = yBrim + ((-.8 if sa > 0 else 1.4)*.6); aj = 2*PI*j/N
-        mf(mwH((SK['crownR']*1.01*ca, yb-.6, SK['crownR']*1.01*sa)),
-           mwH((SK['crownR']*1.01*math.cos(aj), yb-.6, SK['crownR']*1.01*math.sin(aj))),
-           mwH((SK['crownR']*1.01*math.cos(aj), yb-.6-SK['hatBandH'], SK['crownR']*1.01*math.sin(aj))),
-           mwH((SK['crownR']*1.01*ca, yb-.6-SK['hatBandH'], SK['crownR']*1.01*sa)), PAL['band'])
+        j = (i+1) % N
+        mf(bot[i], bot[j], top[j], top[i], PAL['hairH'] if i % 3 == 0 else PAL['hair'])
+    ctr = mwH((0, yTop-.5, 0))
+    for i in range(N): mf(top[i], top[(i+1) % N], ctr, -1, PAL['hairH'])
+    zf2 = -SK['headD']/2 - .4
+    for s in (-1, 1):
+        mf(mwH((0, yBot-1, zf2)), mwH((s*7.5, yBot+.5, zf2)),
+           mwH((s*6, yBot+6.5, zf2+.6)), mwH((s*.8, yBot+3.5, zf2+.3)),
+           PAL['hairH'] if s < 0 else PAL['hair'])
+        mf(mwH((s*SK['hairR'], yBot+1, 0)), mwH((s*(SK['hairR']-1), yBot+7, -2)),
+           mwH((s*(SK['hairR']-2), yBot+7, 2)), -1, PAL['hairD'])
+    # 篮球（角色空间绝对球心）
+    addBall(RW((p[I['ballX']], p[I['ballY']], p[I['ballZ']])), SK['ballR'])
     render_mesh()
     gScale = 1.0
 
@@ -281,12 +345,12 @@ def render(dance, phase):
 def main():
     render(0, 0.0).save(os.path.join(OUT, "screen-idle.png"))
     print("screen-idle.png")
-    for d in range(5):
+    for d in range(ND):
         for f in range(NF):
             im = render(d, f / NF)
             im.save(os.path.join(OUT, "screen-%s-f%d.png" % (EN[d].lower().replace(" ", "-"), f)))
         print(EN[d], NF, "frames")
-    print("total", 1 + 5 * NF, "png")
+    print("total", 1 + ND * NF, "png")
 
 if __name__ == "__main__":
     main()

@@ -22,9 +22,11 @@ echo.
 echo 完成！板子重启后：
 echo   手机连 WiFi 热点 Dance（无密码）
 echo   浏览器打开 http://192.168.4.1
-echo   选 Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous
+echo   上电默认自动循环轮播 6 套舞步；手机也可手动选舞
+echo   选 Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous / 鸡你太美
 echo   点「播放」看 3D 舞者；手机另有标准要领与权威出处
 echo   默认整帧水平镜像补偿，字在分棱镜里看是正的
 echo   BOOT 键：短按播放，长按换下一套舞步
+echo   手机「自动轮播 AUTO」可随时开关
 echo.
 pause

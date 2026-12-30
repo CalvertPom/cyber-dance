@@ -1,16 +1,21 @@
 /*
- * 舞 · 3D 舞者 (Dance / Prism Dancer)
+ * 舞 · 3D 舞者 (Dance / Prism Dancer)  V2.0
  * ESP32-S3-N16R8 + ST7789 240x240（BL 接 3V3，无触摸）
  *
- * 深蓝西装 + 黑色 fedora 礼帽的 3D 小人，纯黑背景（分棱镜里即透明），除舞者与
- * 底部一行极小舞步名外不画任何光晕 / 地面 / HUD / 背景色。
- * 手机连热点 Dance -> http://192.168.4.1 ：选《Thriller》/《Moonwalk》/ 马步前移 /
- * Wave 电流 /《Dangerous》即循环播放；板子与手机 canvas 用同一套骨骼关键帧、同一
- * 相位复算，画面严格一致；手机额外给出各舞步的标准要领与权威出处。
+ * 银灰中分发 + 银项链 + 黑色上衣 + 白色背带的灰色背带裤 + 手拿篮球的 3D 小人，
+ * 纯黑背景（分棱镜里即透明），除舞者与底部一行极小舞步名外不画任何光晕/地面/HUD。
+ * 手机连热点 Dance -> http://192.168.4.1 ：6 套舞步任选；上电默认自动循环轮播，
+ * 每套播 2 个周期后自动切下一套，手动选舞后暂停轮播 60 秒再恢复。
+ *
+ * V2.0 3D 升级：真正透视投影 + 每套舞步专属相机角度（太空步取 62° 侧后 3/4 视角）、
+ * 8 面圆柱肢体 + 胶囊端盖、半兰伯特 + 高光光照、Catmull-Rom 平滑插值 + 次级动作，
+ * 球面网格篮球（黑色沟槽）、银灰发型/项链/背带/金属扣。板子与手机 canvas、界面图模拟器
+ * 用同一套骨骼关键帧、同一相位复算、同一相机与光照，画面严格一致。
  *
  * 动作依据（详见 dance_data.py 与说明文档）：CNN Thriller 40 周年专题、
  * dancesensei/Howcast Moonwalk 四阶段、KnowTheSteps Side Glide + Howcast heel-toe、
- * udansa/book118 Wave 8 拍关节链、Howcast Dangerous 教学与 1993 AMA 首演。
+ * udansa/book118 Wave 8 拍关节链、Howcast Dangerous 教学与 1993 AMA 首演、
+ * 维基百科「蔡徐坤篮球视频事件」/ 虎嗅·刺猬公社 / NBA 官方 2019 新春贺岁宣传片。
  *
  * 成像约定：一次反射式分棱镜 = 水平（左右）镜像，默认 flip=1 对整帧水平镜像补偿；
  * 帧缓冲内是标准小端 RGB565，推屏前 frameOut() 统一 __builtin_bswap16 转大端
@@ -34,18 +39,26 @@ WebServer server(80);
 
 #define FB_SIZE ((size_t)TFT_W * TFT_H)
 #define PI_F 3.14159265f
-#define MAXV 640
-#define MAXF 400
+#define MAXV 1200
+#define MAXF 800
+#define FOCL 560.0f          // 透视焦距（屏幕像素量级）
+#define CAM_PIVOT_Y (-10.0f) // 相机绕人物中心（缩放后 y）旋转
+#define AUTO_LOOPS 2         // 每套舞步自动播放周期数
+#define AUTO_HOLD_MS 60000UL // 手动选舞后暂停自动轮播时长
 
 static uint16_t* fb = nullptr;
 static uint16_t* pushBuf = nullptr;
 
-static const char* const DANCE_EN[5] = {"THRILLER", "MOONWALK", "HORSE GLIDE", "WAVE", "DANGEROUS"};
+static const char* const DANCE_EN[ND] = {
+  "THRILLER", "MOONWALK", "HORSE GLIDE", "WAVE", "DANGEROUS", "JI NI TAI MEI"
+};
 
 static DanceState D;
 static uint8_t  flipMode   = 1;      // 1 = 水平镜像（一次反射式分棱镜）
 static uint8_t  prismWarp  = 100;
 static int8_t   prismShift = 0;
+static uint8_t  autoCycle  = 1;      // 默认自动循环轮播
+static uint32_t autoHoldUntil = 0;
 static uint32_t fpsMs = 0;
 static int fpsCount = 0, fpsValue = 0;
 static char notice[20] = "";
@@ -61,11 +74,6 @@ static void hline(uint16_t* b, int x0, int x1, int y, uint16_t c) {
   if (x0 < 0) x0 = 0;
   if (x1 >= TFT_W) x1 = TFT_W - 1;
   for (int x = x0; x <= x1; x++) b[y * TFT_W + x] = c;
-}
-static void fillrect(uint16_t* b, int x0, int y0, int x1, int y1, uint16_t c) {
-  if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
-  if (x1 >= TFT_W) x1 = TFT_W - 1; if (y1 >= TFT_H) y1 = TFT_H - 1;
-  for (int y = y0; y <= y1; y++) hline(b, x0, x1, y, c);
 }
 static int glyphIdx(char c) {
   for (int i = 0; i < (int)sizeof(ASCII_CHARS) - 1; i++) if (ASCII_CHARS[i] == c) return i;
@@ -86,13 +94,14 @@ static void enCenter(uint16_t* b, int y, const char* s, uint16_t c, int sc = 1) 
   text5(b, STAGE_CX - (int)strlen(s) * 6 * sc / 2, y, s, c, sc);
 }
 
-// ---------------- 轻量 3D 面片引擎（与「卜」同构） ----------------
+// ---------------- 轻量 3D 面片引擎（与「卜」同构，V2.0 加相机 + 透视） ----------------
 static V3   MV[MAXV];
 static Face MF[MAXF];
 static int  nv = 0, nf = 0;
 static float gScale = 1.0f;
 static float gYShift = 0.0f;
-static const ObjX IDENT = {1, 0, 1, 0, 1, 0, 0, 0, 0};   // xf 恒等变换
+static float camYaw = 0.0f, camPitch = 0.0f, camZoom = 1.0f;
+static const ObjX IDENT = {1, 0, 1, 0, 1, 0, 0, 0, 0};
 
 static inline V3 xf(const ObjX& o, float x, float y, float z) {
   float X = x * o.cy + z * o.sy, Z = -x * o.sy + z * o.cy, Y = y;
@@ -100,10 +109,21 @@ static inline V3 xf(const ObjX& o, float x, float y, float z) {
   float X3 = X * o.cr - Y2 * o.sr, Y3 = X * o.sr + Y2 * o.cr;
   return {X3 + o.tx, Y3 + o.ty, Z2 + o.tz};
 }
+// 相机：绕人物中心做 yaw（竖轴）与 pitch（俯仰），得到相机空间坐标
+static inline void camApply(V3& v) {
+  float y = v.y - CAM_PIVOT_Y;
+  float cy = cosf(camYaw), sy = sinf(camYaw);
+  float X = v.x * cy + v.z * sy, Z = -v.x * sy + v.z * cy;
+  float cp = cosf(camPitch), sp = sinf(camPitch);
+  float Y2 = y * cp - Z * sp, Z2 = y * sp + Z * cp;
+  v.x = X; v.y = Y2 + CAM_PIVOT_Y; v.z = Z2;
+}
 static inline int mv(const ObjX& o, float x, float y, float z) {
   if (nv >= MAXV) return nv - 1;
-  MV[nv] = xf(o, x * gScale, y * gScale, z * gScale);
-  MV[nv].y += gYShift;
+  V3 v = xf(o, x * gScale, y * gScale, z * gScale);
+  v.y += gYShift;
+  camApply(v);
+  MV[nv] = v;
   return nv++;
 }
 static inline void mf(int a, int b, int c, int d, uint16_t col) {
@@ -140,6 +160,7 @@ static void fillPoly(const int* xs, const int* ys, int n, uint16_t c) {
 }
 static uint16_t order[MAXF];
 static void renderMesh() {
+  // 相机空间的头灯光（近似归一化）
   const float LX = -0.42f, LY = -0.55f, LZ = 0.72f;
   for (int i = 0; i < nf; i++) order[i] = i;
   for (int i = 1; i < nf; i++) {
@@ -156,18 +177,21 @@ static void renderMesh() {
     float len = sqrtf(nx * nx + ny * ny + nz * nz);
     float lit = 0.42f;
     if (len > 0.0001f) {
-      float d = (nx * LX + ny * LY + nz * LZ) / len;
-      lit = 0.30f + 0.70f * fabsf(d);
-      if (d < 0) lit *= 0.82f;
+      float d = (nx * LX + ny * LY + nz * LZ) / len;   // -1..1
+      float wrap = 0.5f + 0.5f * d;                     // 半兰伯特，连续明暗
+      lit = 0.24f + 0.84f * wrap;
+      if (d < 0) lit *= 0.90f;
+      float w2 = wrap * wrap, w4 = w2 * w2, w8 = w4 * w4;
+      lit += 0.10f * w8;                                // 窄高光（银饰/球面/发丝）
     }
     uint16_t col = shadeCol(f.col, lit);
     int xs[4], ys[4];
     for (int i = 0; i < f.n; i++) {
       const V3& v = MV[f.v[i]];
-      float s = 1.0f - v.z * 0.0016f;
-      if (s < 0.45f) s = 0.45f;
+      float s = FOCL / (FOCL + v.z);                    // 真透视
+      if (s < 0.50f) s = 0.50f; if (s > 1.55f) s = 1.55f;
       xs[i] = (int)(STAGE_CX + v.x * s);
-      ys[i] = (int)(STAGE_CY + (v.y - 0.60f * v.z) * s);
+      ys[i] = (int)(STAGE_CY + v.y * s);
     }
     fillPoly(xs, ys, f.n, col);
   }
@@ -204,7 +228,7 @@ static inline V3 limbDir(float az, float ax) {
 
 // ---------------- 整体 / 头部变换 ----------------
 static float gYaw, gPitch, gRoll, gTx, gTy, gTz;
-static float gHeadYaw, gHeadPitch, gHeadRoll, gHatTilt;
+static float gHeadYaw, gHeadPitch, gHeadRoll;
 static V3 gHeadC;
 
 static inline V3 RW(V3 v) {                 // 角色空间 -> 世界（不含 gScale）
@@ -220,49 +244,98 @@ static inline int mw(V3 v) { return mv(IDENT, v.x, v.y, v.z); }
 static inline int mwR(V3 v) { return mw(RW(v)); }
 static inline int mwH(V3 v) { return mw(RW(RH(v))); }
 
-// 一段肢体 = 沿 a->b 的棱柱（8 顶点 / 6 面），朗伯光照自动产生明暗面
-static void addBox(V3 a, V3 b, float w, float d, uint16_t col) {
+// 一段肢体 = 沿 a->b 的 N 面棱柱 + 两端扇形封盖；8 面 + 半兰伯特 => 圆柱明暗渐变
+static void addLimb(V3 a, V3 b, float w, float d, uint16_t col, int N = 8) {
   V3 dir = vnorm(vsub(b, a));
   V3 ref = fabsf(dir.y) < 0.9f ? V3{0, -1, 0} : V3{0, 0, -1};
   V3 u = vmul(vnorm(vcross(dir, ref)), w / 2.0f);
   V3 v = vmul(vnorm(vcross(dir, u)), d / 2.0f);
-  int q[8];
-  q[0] = mw(vadd(vadd(a, u), v)); q[1] = mw(vadd(vsub(a, u), v));
-  q[2] = mw(vsub(vsub(a, u), v)); q[3] = mw(vsub(vadd(a, u), v));
-  q[4] = mw(vadd(vadd(b, u), v)); q[5] = mw(vadd(vsub(b, u), v));
-  q[6] = mw(vsub(vsub(b, u), v)); q[7] = mw(vsub(vadd(b, u), v));
-  mf(q[0], q[1], q[2], q[3], col);
-  mf(q[4], q[7], q[6], q[5], col);
-  mf(q[0], q[3], q[7], q[4], col);
-  mf(q[1], q[5], q[6], q[2], col);
-  mf(q[0], q[4], q[5], q[1], col);
-  mf(q[3], q[2], q[6], q[7], col);
+  int lo[10], hi[10];
+  if (N > 10) N = 10;
+  for (int i = 0; i < N; i++) {
+    float ang = 2.0f * PI_F * i / N;
+    V3 c = vadd(vmul(u, cosf(ang)), vmul(v, sinf(ang)));
+    lo[i] = mw(vadd(a, c));
+    hi[i] = mw(vadd(b, c));
+  }
+  int ca = mw(a), cb = mw(b);
+  for (int i = 0; i < N; i++) {
+    int j = (i + 1) % N;
+    mf(lo[i], lo[j], hi[j], hi[i], col);      // 侧面
+    mf(lo[i], lo[j], ca, -1, col);            // a 端盖
+    mf(hi[j], hi[i], cb, -1, col);            // b 端盖
+  }
+}
+
+// 球面网格篮球：NU 经 x NV 纬，特定经纬染成黑色沟槽（篮球 8 片皮的标志缝线）
+static void addBall(V3 c, float R) {
+  const int NU = 12, NV = 8;
+  int g[NV + 1][NU];
+  for (int j = 0; j <= NV; j++) {
+    float th = PI_F * j / NV, rr = R * sinf(th), yy = -R * cosf(th);
+    for (int i = 0; i < NU; i++) {
+      float ph = 2.0f * PI_F * i / NU;
+      g[j][i] = mw(vadd(c, V3{rr * cosf(ph), yy, rr * sinf(ph)}));
+    }
+  }
+  for (int j = 0; j < NV; j++)
+    for (int i = 0; i < NU; i++) {
+      bool seam = (i == 3 || i == 9 || j == 4);
+      mf(g[j][i], g[j][(i + 1) % NU], g[j + 1][(i + 1) % NU], g[j + 1][i],
+         seam ? C_BALLLINE : (j < 2 ? C_BALLH : C_BALL));
+    }
 }
 
 // ---------------- 姿势采样（三端同构） ----------------
-// Thriller 用「定格式急停」插值（每拍前 55% 保持、后 45% 快速过渡），其余线性平滑。
+// 0=hold-snap（Thriller 定格式急停） 1=Catmull-Rom（流畅） 2=smoothstep（机械缓动）
+// 之后叠加幅度 DANCE_SEC[d] 的次级动作（呼吸/惯性），太空步为 0 以保持头部高度冻结。
 static void samplePose(int dance, float phase, float* p) {
   float f = phase * NF;
   int i0 = (int)f % NF; if (i0 < 0) i0 += NF;
-  int i1 = (i0 + 1) % NF;
   float a = f - floorf(f);
-  if (dance == 0) {
+  float w = 2.0f * PI_F * phase;
+  uint8_t ease = DANCE_EASE[dance];
+  if (ease == 0) {
     float q = (a - 0.55f) / 0.45f;
     if (q < 0) q = 0; if (q > 1) q = 1;
     a = q * q * (3.0f - 2.0f * q);
+  } else if (ease == 2) {
+    a = a * a * (3.0f - 2.0f * a);
   }
-  for (int k = 0; k < NP; k++)
-    p[k] = POSES[dance][i0][k] * (1.0f - a) + POSES[dance][i1][k] * a;
+  for (int k = 0; k < NP; k++) {
+    if (ease == 1) {
+      int im = (i0 - 1 + NF) % NF, i1 = (i0 + 1) % NF, i2 = (i0 + 2) % NF;
+      float p0 = POSES[dance][i0][k], pm = POSES[dance][im][k];
+      float p1 = POSES[dance][i1][k], p2 = POSES[dance][i2][k];
+      float t = a, t2 = t * t, t3 = t2 * t;
+      p[k] = 0.5f * (2.0f * p0 + (-pm + p1) * t +
+                     (2.0f * pm - 5.0f * p0 + 4.0f * p1 - p2) * t2 +
+                     (-pm + 3.0f * p0 - 3.0f * p1 + p2) * t3);
+    } else {
+      p[k] = POSES[dance][i0][k] * (1.0f - a) + POSES[dance][(i0 + 1) % NF][k] * a;
+    }
+  }
+  float s = DANCE_SEC[dance];
+  if (s > 0.0f) {
+    p[P_TY] += s * 0.9f * sinf(2.0f * w);
+    p[P_ROLL] += s * 1.4f * sinf(w + 0.7f);
+    p[P_HEADROLL] += s * 1.2f * sinf(2.0f * w + 0.4f);
+    p[P_ARMLZ] += s * 1.6f * sinf(2.0f * w + 1.1f);
+    p[P_ARMRZ] -= s * 1.6f * sinf(2.0f * w + 1.1f);
+  }
 }
 
-// ---------------- 3D 小人（深蓝西装 + 黑 fedora 礼帽） ----------------
+// ---------------- 3D 小人（银灰发 / 银项链 / 黑上衣 / 白背带灰背带裤 / 篮球） ----------------
 static void drawFigure(int dance, float phase) {
   float p[NP];
   samplePose(dance, phase, p);
+  camYaw = radf(DANCE_CAM[dance][0]);
+  camPitch = radf(DANCE_CAM[dance][1]);
+  camZoom = DANCE_CAM[dance][2];
   gYaw = radf(p[P_YAW]); gPitch = radf(p[P_PITCH]); gRoll = radf(p[P_ROLL]);
   gTx = p[P_TX]; gTy = p[P_TY]; gTz = p[P_TZ];
   gHeadYaw = radf(p[P_HEADYAW]); gHeadPitch = radf(p[P_HEADPITCH]);
-  gHeadRoll = radf(p[P_HEADROLL]); gHatTilt = radf(p[P_HATTILT]);
+  gHeadRoll = radf(p[P_HEADROLL]);
 
   V3 hip{0, 0, 0};
   V3 neck{0, -SK_TORSO, 0};
@@ -297,51 +370,80 @@ static void drawFigure(int dance, float phase) {
   V3 toeL = vadd(anL, vmul(ftL, SK_FOOT));
   V3 toeR = vadd(anR, vmul(ftR, SK_FOOT));
 
-  gScale = FIG_SCALE; gYShift = 0;
+  gScale = FIG_SCALE * camZoom; gYShift = 0;
   nv = 0; nf = 0;
 
-  // 躯干（深蓝西装）与颈
-  addBox(RW(hip), RW(neck), SK_TORSOW, SK_TORSOD, C_SUIT);
-  addBox(RW(vadd(neck, V3{0, -1, 0})), RW(vadd(neck, V3{0, -SK_NECK, 0})), 7.0f, 6.0f, C_SKIN);
+  // 躯干：黑色上衣（上部）+ 灰色背带裤胸兜（下部）
+  V3 chest{0, -SK_TORSO * 0.52f, 0};
+  addLimb(RW(hip), RW(chest), SK_TORSOW, SK_TORSOD, C_OVERALL);
+  addLimb(RW(chest), RW(neck), SK_TORSOW, SK_TORSOD, C_TOP);
+  addLimb(RW(vadd(neck, V3{0, -1, 0})), RW(vadd(neck, V3{0, -SK_NECK, 0})), 7.0f, 6.0f, C_SKIN);
 
-  // 白衬衫 V 片 + 黑领带 + 两条翻领（贴在躯干前面 -Z）
+  // 胸兜方形贴片 + 上缘白边（背带裤 bib）
   {
-    float zf = -SK_TORSOD / 2.0f - 0.35f;
-    V3 c0{0, -SK_TORSO + 3.0f, zf}, c1{0, -SK_TORSO + 18.0f, zf};
-    int a0 = mwR(vadd(c0, V3{-5.0f, 0, 0})), a1 = mwR(vadd(c0, V3{5.0f, 0, 0})),
-        a2 = mwR(vadd(c1, V3{3.0f, 0, 0})), a3 = mwR(vadd(c1, V3{-3.0f, 0, 0}));
-    mf(a0, a1, a2, a3, C_SHIRT);
-    int t0 = mwR(vadd(c0, V3{-1.6f, 1.0f, -0.3f})), t1 = mwR(vadd(c0, V3{1.6f, 1.0f, -0.3f})),
-        t2 = mwR(vadd(c1, V3{1.1f, 4.0f, -0.3f})), t3 = mwR(vadd(c1, V3{-1.1f, 4.0f, -0.3f}));
-    mf(t0, t1, t2, t3, C_TIE);
-    for (int s = -1; s <= 1; s += 2) {
-      int l0 = mwR(V3{s * 1.8f, -SK_TORSO + 2.0f, zf - 0.2f});
-      int l1 = mwR(V3{s * 8.5f, -SK_TORSO + 10.0f, zf - 0.2f});
-      int l2 = mwR(V3{s * 4.0f, -SK_TORSO + 22.0f, zf - 0.2f});
-      mf(l0, l1, l2, -1, C_LAPEL);
-    }
+    float zf = -SK_TORSOD / 2.0f - 0.45f;
+    int b0 = mwR(V3{-8.0f, -SK_TORSO * 0.52f, zf});
+    int b1 = mwR(V3{8.0f, -SK_TORSO * 0.52f, zf});
+    int b2 = mwR(V3{8.0f, -SK_TORSO + 8.0f, zf});
+    int b3 = mwR(V3{-8.0f, -SK_TORSO + 8.0f, zf});
+    mf(b0, b1, b2, b3, C_OVERALLH);
+    int e0 = mwR(V3{-8.4f, -SK_TORSO + 8.0f, zf - 0.2f});
+    int e1 = mwR(V3{8.4f, -SK_TORSO + 8.0f, zf - 0.2f});
+    int e2 = mwR(V3{8.4f, -SK_TORSO + 10.0f, zf - 0.2f});
+    int e3 = mwR(V3{-8.4f, -SK_TORSO + 10.0f, zf - 0.2f});
+    mf(e0, e1, e2, e3, C_STRAP);
   }
 
-  // 四肢
-  addBox(RW(shL), RW(elL), SK_BOXW, SK_BOXD, C_SUIT);
-  addBox(RW(elL), RW(wrL), SK_BOXW * 0.88f, SK_BOXD * 0.88f, C_SUIT);
-  addBox(RW(shR), RW(elR), SK_BOXW, SK_BOXD, C_SUIT);
-  addBox(RW(elR), RW(wrR), SK_BOXW * 0.88f, SK_BOXD * 0.88f, C_SUIT);
-  addBox(RW(hipL), RW(knL), SK_BOXW * 1.05f, SK_BOXD, C_PANTS);
-  addBox(RW(knL), RW(anL), SK_BOXW * 0.92f, SK_BOXD * 0.92f, C_PANTS);
-  addBox(RW(hipR), RW(knR), SK_BOXW * 1.05f, SK_BOXD, C_PANTS);
-  addBox(RW(knR), RW(anR), SK_BOXW * 0.92f, SK_BOXD * 0.92f, C_PANTS);
-  addBox(RW(anL), RW(toeL), SK_BOXW * 0.95f, 5.0f, C_SHOE);
-  addBox(RW(anR), RW(toeR), SK_BOXW * 0.95f, 5.0f, C_SHOE);
-  // 白袜亮点
-  addBox(RW(vadd(anL, V3{0, -2.5f, 0})), RW(vadd(anL, V3{0, 0.5f, 0})), SK_BOXW * 0.9f, 5.2f, C_SOCK);
-  addBox(RW(vadd(anR, V3{0, -2.5f, 0})), RW(vadd(anR, V3{0, 0.5f, 0})), SK_BOXW * 0.9f, 5.2f, C_SOCK);
+  // 银色项链：颈下 V 形链 + 中央吊坠
+  {
+    float zf = -SK_TORSOD / 2.0f - 0.8f;
+    int n0 = mwR(V3{-6.5f, -SK_TORSO + 2.0f, zf});
+    int n1 = mwR(V3{-5.2f, -SK_TORSO + 3.2f, zf});
+    int n2 = mwR(V3{0.0f, -SK_TORSO + 9.5f, zf - 0.4f});
+    int n3 = mwR(V3{5.2f, -SK_TORSO + 3.2f, zf});
+    int n4 = mwR(V3{6.5f, -SK_TORSO + 2.0f, zf});
+    mf(n0, n1, n2, -1, C_SILVER);
+    mf(n2, n3, n4, -1, C_SILVER);
+    int d0 = mwR(V3{-1.5f, -SK_TORSO + 9.0f, zf - 0.8f});
+    int d1 = mwR(V3{1.5f, -SK_TORSO + 9.0f, zf - 0.8f});
+    int d2 = mwR(V3{0.0f, -SK_TORSO + 13.0f, zf - 0.8f});
+    mf(d0, d1, d2, -1, C_SILVERH);
+  }
 
-  // 手：右手单只白手套（Billie Jean 标志）；爪状/指向时加指片
-  uint16_t hcL = C_SKIN, hcR = C_GLOVE;
-  addBox(RW(wrL), RW(hdL), 6.0f, 4.0f, hcL);
-  addBox(RW(wrR), RW(hdR), 6.0f, 4.0f, hcR);
-  auto fingers = [&](V3 e, V3 dir, uint16_t col) {
+  // 白色背带（前两条，肩 -> 腰）+ 银色金属扣
+  for (int s = -1; s <= 1; s += 2) {
+    float x1 = s * 8.0f, x2 = s * 6.0f;
+    float zf = -SK_TORSOD / 2.0f - 1.0f;
+    int a0 = mwR(V3{x1 - 2.4f, -SK_TORSO + 2.0f, zf});
+    int a1 = mwR(V3{x1 + 2.4f, -SK_TORSO + 2.0f, zf});
+    int a2 = mwR(V3{x2 + 2.4f, -SK_TORSO * 0.52f, zf});
+    int a3 = mwR(V3{x2 - 2.4f, -SK_TORSO * 0.52f, zf});
+    mf(a0, a1, a2, a3, C_STRAP);
+    int k0 = mwR(V3{x2 - 2.8f, -SK_TORSO * 0.52f + 1.0f, zf - 0.2f});
+    int k1 = mwR(V3{x2 + 2.8f, -SK_TORSO * 0.52f + 1.0f, zf - 0.2f});
+    int k2 = mwR(V3{x2 + 2.8f, -SK_TORSO * 0.52f + 4.0f, zf - 0.2f});
+    int k3 = mwR(V3{x2 - 2.8f, -SK_TORSO * 0.52f + 4.0f, zf - 0.2f});
+    mf(k0, k1, k2, k3, C_BUCKLE);
+  }
+
+  // 四肢（8 面圆柱）
+  addLimb(RW(shL), RW(elL), SK_BOXW, SK_BOXD, C_TOPH);
+  addLimb(RW(elL), RW(wrL), SK_BOXW * 0.88f, SK_BOXD * 0.88f, C_SKIN);
+  addLimb(RW(shR), RW(elR), SK_BOXW, SK_BOXD, C_TOPH);
+  addLimb(RW(elR), RW(wrR), SK_BOXW * 0.88f, SK_BOXD * 0.88f, C_SKIN);
+  addLimb(RW(hipL), RW(knL), SK_BOXW * 1.12f, SK_BOXD * 1.05f, C_OVERALL);
+  addLimb(RW(knL), RW(anL), SK_BOXW * 0.98f, SK_BOXD * 0.95f, C_OVERALL);
+  addLimb(RW(hipR), RW(knR), SK_BOXW * 1.12f, SK_BOXD * 1.05f, C_OVERALL);
+  addLimb(RW(knR), RW(anR), SK_BOXW * 0.98f, SK_BOXD * 0.95f, C_OVERALL);
+  addLimb(RW(anL), RW(toeL), SK_BOXW * 0.95f, 5.0f, C_SHOE, 6);
+  addLimb(RW(anR), RW(toeR), SK_BOXW * 0.95f, 5.0f, C_SHOE, 6);
+  addLimb(RW(vadd(anL, V3{0, -2.5f, 0})), RW(vadd(anL, V3{0, 0.5f, 0})), SK_BOXW * 0.9f, 5.2f, C_SOCK, 6);
+  addLimb(RW(vadd(anR, V3{0, -2.5f, 0})), RW(vadd(anR, V3{0, 0.5f, 0})), SK_BOXW * 0.9f, 5.2f, C_SOCK, 6);
+
+  // 手 + 指片（handR=4 为持球，不画手指）
+  addLimb(RW(wrL), RW(hdL), 6.0f, 4.0f, C_SKIN, 6);
+  addLimb(RW(wrR), RW(hdR), 6.0f, 4.0f, C_SKIN, 6);
+  auto fingers = [&](V3 e, V3 dir) {
     V3 perp = vnorm(vcross(dir, V3{0, -1, 0}));
     if (perp.x * perp.x + perp.y * perp.y + perp.z * perp.z < 0.001f) perp = V3{1, 0, 0};
     for (int k = -1; k <= 1; k++) {
@@ -350,13 +452,13 @@ static void drawFigure(int dance, float phase) {
       int f1 = mwR(vadd(s, vmul(perp, 0.7f)));
       int f2 = mwR(vadd(vadd(s, vmul(perp, 0.7f)), vmul(dir, 5.0f)));
       int f3 = mwR(vadd(vadd(s, vmul(perp, -0.7f)), vmul(dir, 5.0f)));
-      mf(f0, f1, f2, f3, col);
+      mf(f0, f1, f2, f3, C_SKIN);
     }
   };
-  if (p[P_HANDL] > 0.5f) fingers(hdL, rotX(armLf, -radf(8)), hcL);
-  if (p[P_HANDR] > 0.5f && p[P_HANDR] < 1.5f) fingers(hdR, rotX(armRf, -radf(8)), hcR);
+  if (p[P_HANDL] > 0.5f) fingers(hdL, rotX(armLf, -radf(8)));
+  if (p[P_HANDR] > 0.5f && p[P_HANDR] < 3.5f) fingers(hdR, rotX(armRf, -radf(8)));
 
-  // 头（肤色块，随头旋转）
+  // 头（肤色 8 面棱柱，随头旋转）
   {
     V3 a = vadd(gHeadC, V3{0, SK_HEADH / 2.0f, 0});
     V3 b = vadd(gHeadC, V3{0, -SK_HEADH / 2.0f, 0});
@@ -377,44 +479,40 @@ static void drawFigure(int dance, float phase) {
     mf(q[3], q[2], q[6], q[7], C_SKIN);
   }
 
-  // 黑色 fedora：宽帽檐（前压后翘）+ 中央凹槽水滴帽冠前部 pinch + grosgrain 帽带
+  // 银灰中分发：发顶 10 面棱柱 + 两片斜刘海 + 鬓角
   {
-    const int N = 12;
-    float yBrim = gHeadC.y - SK_HEADH / 2.0f - 3.0f;
-    int bo[N], bi[N], cb[N], ct[N];
+    const int N = 10;
+    float yTop = gHeadC.y - SK_HEADH / 2.0f - SK_HAIRH;
+    float yBot = gHeadC.y - SK_HEADH / 2.0f + 1.0f;
+    int top[N], bot[N];
     for (int i = 0; i < N; i++) {
       float a = 2.0f * PI_F * i / N, ca = cosf(a), sa = sinf(a);
-      float yb = yBrim + (sa > 0 ? -0.8f : 1.4f) * 0.6f;   // 前檐下压 / 后檐上翘
-      bo[i] = mwH(V3{SK_BRIMR * ca, yb, SK_BRIMR * sa});
-      bi[i] = mwH(V3{SK_CROWNR * ca, yb, SK_CROWNR * sa});
-      cb[i] = mwH(V3{SK_CROWNR * ca, yb - 0.6f, SK_CROWNR * sa});
-      float pinch = (sa < -0.3f && fabsf(ca) > 0.4f) ? 0.86f : 1.0f;   // 前部两侧 pinch
-      ct[i] = mwH(V3{SK_CROWNR * 0.88f * ca * pinch, yb - SK_CROWNH, SK_CROWNR * 0.88f * sa});
+      top[i] = mwH(V3{SK_HAIRR * 0.72f * ca, yTop + 1.5f * (1.0f - sa * sa), SK_HAIRR * 0.72f * sa});
+      bot[i] = mwH(V3{SK_HAIRR * ca, yBot, SK_HAIRR * sa});
     }
     for (int i = 0; i < N; i++) {
       int j = (i + 1) % N;
-      mf(bo[i], bo[j], bi[j], bi[i], C_HAT);          // 帽檐上
-      mf(bi[i], bi[j], bo[j], bo[i], C_HATD);         // 帽檐下
-      mf(cb[i], cb[j], ct[j], ct[i], C_HAT);          // 帽冠侧
-      mf(bo[i], bi[i], bi[j], bo[j], C_HATD);         // 外缘厚度（近似）
+      mf(bot[i], bot[j], top[j], top[i], (i % 3 == 0) ? C_HAIRH : C_HAIR);
     }
-    // 中央凹槽顶（水滴/C-crown）：顶面中心略低
-    int ctr = mwH(V3{0, yBrim - SK_CROWNH + 2.0f, 0});
-    for (int i = 0; i < N; i++) mf(ct[i], ct[(i + 1) % N], ctr, -1, C_HATH);
-    // 帽带（grosgrain，左侧蝴蝶结）
-    for (int i = 0; i < N; i++) {
-      int j = (i + 1) % N;
-      float a = 2.0f * PI_F * i / N, ca = cosf(a), sa = sinf(a);
-      float yb = yBrim + (sa > 0 ? -0.8f : 1.4f) * 0.6f;
-      int b0 = mwH(V3{SK_CROWNR * 1.01f * ca, yb - 0.6f, SK_CROWNR * 1.01f * sa});
-      int b1 = mwH(V3{SK_CROWNR * 1.01f * cosf(2.0f * PI_F * j / N), yb - 0.6f,
-                      SK_CROWNR * 1.01f * sinf(2.0f * PI_F * j / N)});
-      int b2 = mwH(V3{SK_CROWNR * 1.01f * cosf(2.0f * PI_F * j / N), yb - 0.6f - SK_HATBANDH,
-                      SK_CROWNR * 1.01f * sinf(2.0f * PI_F * j / N)});
-      int b3 = mwH(V3{SK_CROWNR * 1.01f * ca, yb - 0.6f - SK_HATBANDH, SK_CROWNR * 1.01f * sa});
-      mf(b0, b1, b2, b3, C_BAND);
+    int ctr = mwH(V3{0, yTop - 0.5f, 0});
+    for (int i = 0; i < N; i++) mf(top[i], top[(i + 1) % N], ctr, -1, C_HAIRH);
+    // 中分刘海：两片自额心向左右下垂
+    float zf = -SK_HEADD / 2.0f - 0.4f;
+    for (int s = -1; s <= 1; s += 2) {
+      int f0 = mwH(V3{0, yBot - 1.0f, zf});
+      int f1 = mwH(V3{s * 7.5f, yBot + 0.5f, zf});
+      int f2 = mwH(V3{s * 6.0f, yBot + 6.5f, zf + 0.6f});
+      int f3 = mwH(V3{s * 0.8f, yBot + 3.5f, zf + 0.3f});
+      mf(f0, f1, f2, f3, (s < 0) ? C_HAIRH : C_HAIR);
+      int s0 = mwH(V3{s * SK_HAIRR, yBot + 1.0f, 0});
+      int s1 = mwH(V3{s * (SK_HAIRR - 1.0f), yBot + 7.0f, -2.0f});
+      int s2 = mwH(V3{s * (SK_HAIRR - 2.0f), yBot + 7.0f, 2.0f});
+      mf(s0, s1, s2, -1, C_HAIRD);
     }
   }
+
+  // 篮球：球心为角色空间绝对坐标（前 5 套贴右手掌，第 6 套走 BALL_TRACK 运球轨迹）
+  addBall(RW(V3{p[P_BALLX], p[P_BALLY], p[P_BALLZ]}), SK_BALLR);
 
   renderMesh();
   gScale = 1.0f;
@@ -460,24 +558,29 @@ static uint16_t* frameOut() {
 // ---------------- HTTP ----------------
 static void handleRoot() { server.send(200, "text/html; charset=utf-8", WEB_HTML); }
 static void handleStatus() {
-  char buf[220];
+  char buf[260];
+  uint32_t hold = (autoHoldUntil > millis()) ? (autoHoldUntil - millis()) / 1000UL : 0;
   snprintf(buf, sizeof(buf),
-           "{\"d\":%d,\"pl\":%d,\"t\":%lu,\"per\":%u,\"flip\":%d,\"warp\":%d,"
-           "\"shift\":%d,\"fps\":%d}",
+           "{\"d\":%d,\"pl\":%d,\"t\":%lu,\"per\":%u,\"auto\":%d,\"hold\":%lu,"
+           "\"flip\":%d,\"warp\":%d,\"shift\":%d,\"fps\":%d}",
            (int)D.dance, (int)D.playing, (unsigned long)(millis() - D.startMs),
-           (unsigned)DANCE_PERIOD_MS[D.dance], (int)flipMode, (int)prismWarp,
-           (int)prismShift, fpsValue);
+           (unsigned)DANCE_PERIOD_MS[D.dance], (int)autoCycle, (unsigned long)hold,
+           (int)flipMode, (int)prismWarp, (int)prismShift, fpsValue);
   server.send(200, "application/json", buf);
 }
 static void handleAction() {
   String act = server.arg("act");
   if (act == "dance" || act == "play" || act == "again") {
     int id = (act == "dance") ? server.arg("id").toInt() : (int)D.dance;
-    if (id < 0 || id > 4) { server.send(400, "text/plain", "bad id"); return; }
+    if (id < 0 || id >= ND) { server.send(400, "text/plain", "bad id"); return; }
     D.dance = (uint8_t)id; D.playing = 1; D.startMs = millis();
+    autoHoldUntil = millis() + AUTO_HOLD_MS;
     char b[20]; snprintf(b, sizeof(b), "%s", DANCE_EN[id]); setNotice(b);
   } else if (act == "stop") {
     D.playing = 0; D.startMs = millis(); setNotice("STOP");
+  } else if (act == "auto") {
+    autoCycle = (uint8_t)constrain(server.arg("v").toInt(), 0, 1);
+    autoHoldUntil = 0; setNotice(autoCycle ? "AUTO ON" : "AUTO OFF");
   } else if (act == "flip") {
     flipMode = (uint8_t)constrain(server.arg("v").toInt(), 0, 3); setNotice("FLIP SET");
   } else if (act == "warp") {
@@ -506,12 +609,12 @@ void setup() {
   if (!fb || !pushBuf) { Serial.println("FRAMEBUFFER ALLOC FAILED"); while (1) delay(1000); }
 
   memset(&D, 0, sizeof(D));
-  D.dance = 0; D.playing = 0; D.startMs = millis();
+  D.dance = 0; D.playing = 1; D.startMs = millis();   // 上电默认自动循环播放
 
   Serial.printf("prism imaging: flip=%d (1 = horizontal mirror), warp=%d%%, shift=%d\n",
                 (int)flipMode, (int)prismWarp, (int)prismShift);
   Serial.println("pixel format: fb little-endian RGB565 -> frameOut() bswap16 -> SPI.writeBytes()");
-  Serial.println("V1.0: navy suit / black fedora / standard MJ choreography / transparent black stage");
+  Serial.println("V2.0: perspective+per-dance camera / 8-sided limbs / half-lambert / silver hair / basketball / auto-cycle");
   Serial.printf("3D mesh: MAXV=%d MAXF=%d, free heap %u, free psram %u\n", MAXV, MAXF,
                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
@@ -535,10 +638,21 @@ void loop() {
   static uint32_t bootDown = 0;
   if (boot && !prevBoot) bootDown = ms;
   if (!boot && prevBoot) {
-    if (ms - bootDown < 1000) { D.playing = 1; D.startMs = ms; }
-    else { D.dance = (D.dance + 1) % 5; D.playing = 1; D.startMs = ms; }
+    autoHoldUntil = ms + AUTO_HOLD_MS;
+    if (ms - bootDown < 1000) { D.playing = !D.playing; D.startMs = ms; }
+    else { D.dance = (D.dance + 1) % ND; D.playing = 1; D.startMs = ms; }
   }
   prevBoot = boot;
+
+  // 默认自动循环轮播：每套播 AUTO_LOOPS 个周期后切下一套（手动干预期间暂停）
+  if (autoCycle && D.playing && ms > autoHoldUntil) {
+    uint32_t per = DANCE_PERIOD_MS[D.dance];
+    if (ms - D.startMs >= per * (uint32_t)AUTO_LOOPS) {
+      D.dance = (D.dance + 1) % ND;
+      D.startMs = ms;
+      setNotice(DANCE_EN[D.dance]);
+    }
+  }
 
   render(ms);
   tft.startWrite();
