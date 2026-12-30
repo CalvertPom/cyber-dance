@@ -1,0 +1,42 @@
+舞 · 3D 舞者  源码编译说明
+================================
+环境：Arduino-ESP32 3.2.1-cn（esp32:esp32 板卡包），Arduino CLI 或 Arduino IDE 均可。
+板卡：ESP32S3 Dev Module
+参数：Flash Size=16MB(128Mb) / PSRAM=OPI PSRAM / Partition Scheme=Huge APP
+接线：SCK=12 MOSI=11 CS=10 DC=9 RST=8 BL=-1（接 3V3 常亮）
+
+Arduino CLI 命令（在含 tools/arduino-cli.exe 的工作区执行）：
+tools\arduino-cli.exe compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=huge_app" --libraries "C:/Users/Administrator/AppData/Local/Arduino15/libraries" --build-path build_dance cyber-dance/Dance
+
+合并镜像在 build_dance/Dance.ino.merged.bin，用 esptool 写 0x0：
+esptool.exe --chip esp32s3 --port COM3 --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 Dance.ino.merged.bin
+
+生成脚本（Python 3 + Pillow）：
+  dance_data.py        -> 单一数据源：骨架 / 配色 / 5 套 x 8 关键帧 / 舞步要领与权威出处
+                          生成 Dance/dance_data.h 与 poses_js.txt
+  inject_poses.py      -> 把 poses_js.txt 注入 web.h 的 WEBPOSES 块
+  gen_dance_preview.py -> assets/screen-*.png，与固件同构的 240x240 屏幕画面模拟器
+  gen_dance_ui.py      -> 交付界面图（分解条、总览、手机控制台示意、网页离线预览）
+  gen_dance_doc.py     -> 《舞-从买到玩.html》
+  build_dance_pkg.py   -> 一键包与 zip
+  build_dance_repo.py  -> GitHub 仓库内容（源码、CI、Pages、Release 素材）
+  push_dance_repo.py   -> 创建/推送仓库、Pages、Release
+
+AP 热点 Dance（无密码）-> http://192.168.4.1
+接口：/s 状态（d/pl/t/per/flip/warp/shift/fps）
+      /a?act=dance&id=0..4；/a?act=play；/a?act=again；/a?act=stop；
+      /a?act=flip&v=0..3；/a?act=warp&v=100..220；/a?act=shift&v=-60..60；/a?act=cal
+
+3D 实现：28 维姿势参数驱动层级骨骼正向运动学，躯干 -> 头/礼帽、肩 -> 上臂 -> 前臂 -> 手、
+髋 -> 大腿 -> 小腿 -> 脚；面片透视投影 + 朗伯光照 + 深度排序，25 FPS。
+周期 DANCE_PERIOD_MS[5] = {4000, 3200, 3200, 3600, 4000}，相位在 8 关键帧间线性插值循环。
+三端同构：固件 C++ / 网页 JS / 界面图模拟器都用 dance_data.py 生成的同一份关键帧。
+
+分棱镜成像：屏幕纯黑即透明；一次反射式分棱镜做左右（水平）镜像，所以逻辑画面在
+推屏前按 flipMode 整帧补偿：0 不翻转 / 1 水平镜像（默认）/ 2 180 度 / 3 垂直镜像。
+prismWarp / prismShift 用 xLut、yLut 查表实现垂直预拉伸与平移。
+frameOut() 统一 __builtin_bswap16：帧缓冲是标准小端 RGB565，推屏须转大端，
+否则整帧偏色成彩虹油膜色（与既有项目 BSWAP16 一致）。
+
+配色：深蓝西装 #1B2A5B / 受光 #2A3E7A、黑毛毡礼帽 #202828 + 黑缎带、
+白衬衫 #E8E4D8、黑领带 #101018、肤色 #C9976B；不画光晕、地面、舞台等多余装饰。

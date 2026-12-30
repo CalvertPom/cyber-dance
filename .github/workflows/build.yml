@@ -1,0 +1,66 @@
+name: Build firmware and release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/firmware/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core and Adafruit libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.2.1
+          arduino-cli lib install "Adafruit GFX Library@1.13.0" "Adafruit ST7735 and ST7789 Library@1.12.0" "Adafruit BusIO@1.17.4"
+      - name: Verify firmware builds from source
+        run: python3 scripts/build.py
+      - name: Package Windows one-click archive
+        run: |
+          mkdir -p release/firmware release/工具下载 release/界面图 release/源码
+          cp firmware/dance-merged-16MB.bin release/
+          cp "firmware/一键烧录.bat" release/
+          cp "firmware/先看我.txt" release/
+          cp docs/firmware/*.bin release/firmware/
+          sha256sum firmware/dance-merged-16MB.bin | sed 's#  firmware/#  #' > release/firmware/SHA256SUMS.txt
+          cat docs/firmware/SHA256SUMS.txt >> release/firmware/SHA256SUMS.txt
+          cp "extras/烧录地址与设置.txt" release/firmware/
+          cp extras/工具下载/* release/工具下载/
+          cp -r docs/images/. release/界面图/
+          cp "docs/舞-从买到玩.html" "release/舞-从买到玩.html"
+          cp Dance/* scripts/dance_data.py scripts/inject_poses.py release/源码/ 2>/dev/null || true
+          curl -fsSL https://github.com/espressif/esptool/releases/download/v5.3.0/esptool-v5.3.0-windows-amd64.zip -o esptool.zip
+          unzip -oq esptool.zip -d esptool_tmp
+          find esptool_tmp -name "esptool.exe" -exec cp {} release/esptool.exe \;
+          mkdir -p pkg
+          cp -r release "pkg/舞-一键包"
+          (cd pkg && zip -q -r ../dance-firmware.zip "舞-一键包")
+          ls -la dance-firmware.zip
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: 舞 Dance V1.0 · 3D 舞者
+          body: |
+            V1.0 首发：深蓝西装 + 黑礼帽 3D 小人，纯黑透明背景无多余元素。
+            五套标准舞步（Thriller / Moonwalk / 马步前移 / Wave 电流 / Dangerous）各 8 关键帧，
+            按 CNN / dancesensei / Howcast / KnowTheSteps / udansa 等权威资料逐拍设计。
+
+            板子与手机 canvas 用 dance_data.py 生成的同一份关键帧与层级骨骼正向运动学复算，
+            画面严格一致；手机额外显示逐条标准要领与权威出处。
+
+            成像沿用分棱镜项目结论：一次反射式棱镜只做左右（水平）镜像，默认 flip=1 整帧水平
+            镜像补偿；frameOut() 统一 __builtin_bswap16，小端 RGB565 帧缓冲转推屏大端，
+            直接看 LCD 也不偏色。
+
+            一键包内含《舞-从买到玩.html》完整图文指引（含界面图）、界面图/、
+            GBK 一键烧录 bat + esptool + 16MB 合并镜像、四段固件、工具下载/ 与 源码/。
+          files: |
+            dance-firmware.zip

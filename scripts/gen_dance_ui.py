@@ -1,0 +1,200 @@
+# -*- coding: utf-8 -*-
+"""生成「舞」交付界面图：屏幕画面集、舞步分解条、总览图、手机控制台、网页离线预览。"""
+import os
+import re
+import shutil
+from PIL import Image, ImageDraw, ImageFont
+import dance_data as DD
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+AS = os.path.join(ROOT, "assets")
+DEST = r"E:\单片机项目\舞\界面图"
+REF = r"E:\单片机项目\星球\界面图"
+os.makedirs(DEST, exist_ok=True)
+
+FP = r"C:\Windows\Fonts\msyh.ttc"
+def F(sz, bold=False):
+    try:
+        return ImageFont.truetype(r"C:\Windows\Fonts\msyhbd.ttc" if bold else FP, sz)
+    except Exception:
+        return ImageFont.load_default()
+
+BG = "#03070d"; PANEL = "#0a1622"; LINE = "#1d5a75"
+CYAN = "#8fe4ff"; DIM = "#5f9db4"; AMBER = "#ffb454"; WHITE = "#eafcff"
+EN = ["thriller", "moonwalk", "horse-glide", "wave", "dangerous"]
+
+# 屏幕画面集
+SHOTS = ["screen-idle.png"] + ["screen-%s-f%d.png" % (e, f) for e in EN for f in range(8)]
+for fn in SHOTS:
+    shutil.copyfile(os.path.join(AS, fn), os.path.join(DEST, fn))
+for fn in ("wiring.svg", "flash-tool.svg", "typec-cable.svg", "dupont-howto.svg"):
+    a = os.path.join(REF, fn)
+    if os.path.exists(a): shutil.copyfile(a, os.path.join(DEST, fn))
+print("copied", len(SHOTS), "screen shots")
+
+# 分棱镜成像对照：LCD 原始输出（水平镜像补偿后）vs 透过棱镜看到的画面
+idle = Image.open(os.path.join(AS, "screen-idle.png")).convert("RGB")
+idle.transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(os.path.join(DEST, "screen-lcd-hmirror.png"))
+idle.save(os.path.join(DEST, "screen-prism-result.png"))
+print("prism comparison generated")
+
+# 每套舞步 8 帧分解条
+for e in EN:
+    cell = 180; pad = 6
+    strip = Image.new("RGB", (cell * 8, cell + 46), BG)
+    d = ImageDraw.Draw(strip)
+    for f in range(8):
+        im = Image.open(os.path.join(AS, "screen-%s-f%d.png" % (e, f))).convert("RGB")
+        strip.paste(im.resize((cell - 2 * pad, cell - 2 * pad), Image.LANCZOS),
+                    (f * cell + pad, 40 + pad))
+        d.text((f * cell + pad + 4, 40 + pad + 2), "F%d" % f, font=F(13, True), fill=AMBER)
+    d.text((10, 10), e.upper() + "  ·  8 KEYFRAMES", font=F(20, True), fill=CYAN)
+    strip.save(os.path.join(DEST, "strip-%s.png" % e))
+print("5 keyframe strips generated")
+
+# 网页离线预览
+web = open(os.path.join(ROOT, "Dance", "web.h"), encoding="utf-8").read()
+html = re.search(r'R"rawliteral\((.*?)\)rawliteral"', web, re.S).group(1).lstrip("\n")
+open(os.path.join(DEST, "网页控制台.html"), "w", encoding="utf-8", newline="\n").write(html)
+print("网页控制台.html", len(html), "bytes")
+
+
+def rr(d, box, r, fill, outline=None, w=1):
+    d.rounded_rectangle(box, radius=r, fill=fill, outline=outline, width=w)
+
+
+def ct(d, box, txt, font, fill):
+    l, t, r, b = box
+    bb = d.textbbox((0, 0), txt, font=font)
+    d.text((l + (r - l - (bb[2] - bb[0])) / 2, t + (b - t - (bb[3] - bb[1])) / 2 - bb[1]),
+           txt, font=font, fill=fill)
+
+
+# ---------------- 总览图 ----------------
+def overview():
+    W, H = 1560, 2020
+    im = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(im)
+    for x in range(0, W, 30): d.line([(x, 0), (x, H)], fill="#0b2230")
+    for y in range(0, H, 30): d.line([(0, y), (W, y)], fill="#0b2230")
+    d.text((56, 30), "舞 · 3D 舞者", font=F(40, True), fill=WHITE)
+    d.text((58, 88), "DANCE / NAVY SUIT · BLACK FEDORA / FIVE STANDARD MJ ROUTINES / TRANSPARENT STAGE", font=F(18), fill=DIM)
+    d.line([(56, 128), (W - 56, 128)], fill=LINE, width=2)
+
+    cards = [
+        ("screen-thriller-f1.png", "① 颤栗 THRILLER", "僵尸步 · 爪手 · 头向右急抽"),
+        ("screen-moonwalk-f0.png", "② 太空步 MOONWALK", "backslide 四相位 · 头部高度冻结"),
+        ("screen-horse-glide-f2.png", "③ 马步前移 HORSE GLIDE", "低重心 · heel-toe 前行"),
+        ("screen-wave-f3.png", "④ 电流 WAVE", "指→腕→肘→肩→胸 顺序波"),
+        ("screen-dangerous-f0.png", "⑤ 危险 DANGEROUS", "抓帽檐 · 机械转身 · point 定格"),
+        ("screen-idle.png", "待机 IDLE", "深蓝西装 / 黑礼帽 / 纯黑透明背景"),
+    ]
+    SZ = 460
+    for i, (fn, title, sub) in enumerate(cards):
+        x = 70 + (i % 3) * (SZ + 42)
+        y = 158 + (i // 3) * (SZ + 92)
+        src = Image.open(os.path.join(DEST, fn)).convert("RGB").resize((SZ, SZ), Image.LANCZOS)
+        im.paste(src, (x, y))
+        d.rectangle([x, y, x + SZ, y + SZ], outline=LINE, width=2)
+        d.text((x + 2, y + SZ + 8), title, font=F(19, True), fill=AMBER)
+        d.text((x + 2, y + SZ + 38), sub, font=F(14), fill=DIM)
+    y = 158 + 2 * (SZ + 92) + 6
+    d.line([(56, y), (W - 56, y)], fill=LINE, width=1)
+    d.text((56, y + 16), "舞步按权威资料逐拍设计关键帧；层级骨骼正向运动学 + 朗伯光照 3D 面片，25 FPS 循环",
+           font=F(21), fill=CYAN)
+    d.text((56, y + 54), "人物居中占约 75% 屏高，纯黑背景在分棱镜里即透明；手机额外显示标准要领与出处",
+           font=F(17), fill=DIM)
+    y2 = y + 112
+    d.text((56, y2), "分棱镜成像对照 / PRISM IMAGING", font=F(24, True), fill=WHITE)
+    d.rectangle((56, y2 + 40, 59, y2 + 68), fill=AMBER)
+    SZ2 = 400
+    for k, (fn, cap, sub) in enumerate([
+        ("screen-lcd-hmirror.png", "① LCD 原始输出", "整帧水平镜像补偿，字左右相反但上下正常"),
+        ("screen-prism-result.png", "② 分棱镜成像后", "字是正的，黑底透明，只有舞者悬浮")]):
+        x = 150 + k * (SZ2 + 60)
+        src = Image.open(os.path.join(DEST, fn)).convert("RGB").resize((SZ2, SZ2), Image.LANCZOS)
+        im.paste(src, (x, y2 + 90))
+        d.rectangle([x, y2 + 90, x + SZ2, y2 + 90 + SZ2], outline=LINE, width=2)
+        d.text((x, y2 + 90 + SZ2 + 12), cap, font=F(19, True), fill=AMBER if k == 0 else CYAN)
+        d.text((x, y2 + 90 + SZ2 + 40), sub, font=F(14), fill=DIM)
+    im.save(os.path.join(DEST, "ui-overview.png"))
+    print("ui-overview.png", im.size)
+
+
+# ---------------- 手机控制台示意 ----------------
+def webui():
+    W, H = 500, 1560
+    im = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(im)
+    for x in range(0, W, 30): d.line([(x, 0), (x, H)], fill="#0b1c28")
+    for y in range(0, H, 30): d.line([(0, y), (W, y)], fill="#0b1c28")
+    rr(d, (14, 14, W - 14, 88), 4, PANEL, LINE)
+    d.rectangle((14, 14, 26, 26), outline=AMBER, width=2)
+    d.text((30, 22), "舞 · 3D 舞者", font=F(20, True), fill=WHITE)
+    d.text((30, 54), "DANCE / MJ STANDARD ROUTINES", font=F(11), fill=DIM)
+    rr(d, (W - 118, 24, W - 26, 44), 3, "#08251c", "#1d6b58")
+    ct(d, (W - 118, 24, W - 26, 44), "SYS ONLINE", F(11), "#4ce0b0")
+    rr(d, (14, 100, W - 14, 100 + 444), 4, "#000000", LINE)
+    src = Image.open(os.path.join(DEST, "screen-dangerous-f0.png")).convert("RGB").resize((444, 444), Image.LANCZOS)
+    im.paste(src, (28, 112))
+    d.rectangle((28, 112, 472, 556), outline=LINE)
+    d.text((20, 560), "AP DANCE", font=F(12), fill=DIM)
+    d.text((210, 560), "FLIP 水平镜像", font=F(12), fill=DIM)
+    d.text((400, 560), "FPS 25", font=F(12), fill=DIM)
+    d.text((30, 592), "舞步 / ROUTINES", font=F(14, True), fill=DIM)
+    d.rectangle((20, 592, 23, 610), fill=AMBER)
+    names = [(x["cn"], x["en"]) for x in DD.DANCES]
+    for i, (cn, en) in enumerate(names):
+        x = 20 + (i % 3) * 156
+        yy = 624 + (i // 3) * 84
+        on = i == 4
+        rr(d, (x, yy, x + 148, yy + 74), 3, "#261d0c" if on else PANEL, AMBER if on else LINE)
+        ct(d, (x, yy + 8, x + 148, yy + 34), cn, F(15, True), "#ffd08a" if on else WHITE)
+        ct(d, (x, yy + 42, x + 148, yy + 64), en, F(10), AMBER if on else DIM)
+    rr(d, (20, 800, 480, 850), 4, "#261d0c", AMBER)
+    ct(d, (20, 800, 480, 850), "播放 / 重播", F(18, True), "#ffd08a")
+    rr(d, (20, 858, 244, 894), 3, PANEL, LINE)
+    ct(d, (20, 858, 244, 894), "停止 STOP", F(13), CYAN)
+    rr(d, (256, 858, 480, 894), 3, PANEL, LINE)
+    ct(d, (256, 858, 480, 894), "BOOT 短按播放", F(12), DIM)
+    d.text((30, 912), "PRISM IMAGING / 分棱镜成像", font=F(14, True), fill=DIM)
+    d.rectangle((20, 912, 23, 930), fill=AMBER)
+    for i, t in enumerate(["不翻转", "水平镜像★", "180° 翻转", "垂直镜像"]):
+        x = 20 + i * 116
+        on = i == 1
+        rr(d, (x, 942, x + 108, 980), 3, "#261d0c" if on else PANEL, AMBER if on else LINE)
+        ct(d, (x, 942, x + 108, 980), t, F(12), AMBER if on else CYAN)
+    for i, (lab, val) in enumerate([("垂直拉伸", "100%"), ("画面上下", "0")]):
+        yy = 992 + i * 44
+        d.text((20, yy + 4), lab, font=F(12), fill="#5f8ba3")
+        rr(d, (110, yy + 10, 400, yy + 14), 2, LINE)
+        d.ellipse((240, yy + 3, 258, yy + 21), fill=AMBER)
+        d.text((430, yy + 2), val, font=F(12), fill=AMBER)
+    rr(d, (20, 1082, 480, 1116), 3, "#261d0c", "#6b5326")
+    ct(d, (20, 1082, 480, 1116), "恢复默认校准", F(13), AMBER)
+    d.text((30, 1134), "舞步详解 / AUTHORITY NOTES（手机专属）", font=F(13, True), fill=DIM)
+    d.rectangle((20, 1134, 23, 1152), fill=AMBER)
+    rr(d, (20, 1164, 480, 1244), 3, PANEL, LINE)
+    d.text((32, 1172), "危险 DANGEROUS", font=F(15, True), fill="#ffd08a")
+    d.text((32, 1200), "1992-93 · Dangerous World Tour", font=F(12), fill=CYAN)
+    d.text((32, 1222), "周期 4000ms · 8 关键帧循环", font=F(12), fill=DIM)
+    rr(d, (20, 1254, 480, 1400), 3, PANEL, LINE)
+    d.text((32, 1262), "标准要领：抓帽檐、lunge 弓步、机械转身", font=F(13, True), fill="#ffd08a")
+    for i, t in enumerate([
+        "权威出处：Howcast 教学 / 1993 AMA 首演",
+        "服装：Dennis Tompkins / Michael Bush",
+        "板子与手机同一相位、同一骨骼关键帧"]):
+        d.text((32, 1288 + i * 24), t, font=F(12), fill="#9fc4d6")
+    d.line([(20, 1414), (480, 1414)], fill="#14384a")
+    for i, t in enumerate([
+        "深蓝西装 + 黑礼帽，纯黑背景即透明无多余",
+        "默认水平镜像 ★：一次反射棱镜只做左右镜像",
+        "板子热点 Dance（无密码）→ 浏览器 192.168.4.1",
+        "BOOT 键短按播放 / 长按换下一套舞步"]):
+        d.text((20, 1422 + i * 23), t, font=F(12), fill="#5f8ba3")
+    im.save(os.path.join(DEST, "web-ui.png"))
+    print("web-ui.png", im.size)
+
+
+overview()
+webui()
