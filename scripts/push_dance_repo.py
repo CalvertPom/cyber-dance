@@ -17,7 +17,7 @@ UA = "workbuddy"
 
 def cred():
     p = subprocess.run(["git", "credential", "fill"],
-                       input="protocol=https\nhost=github.com\n\n",
+                       input="protocol=https\nhost=github.com\nusername=CalvertPom\n\n",
                        capture_output=True, text=True)
     d = {}
     for l in p.stdout.splitlines():
@@ -72,7 +72,7 @@ def push():
     if not os.path.isdir(os.path.join(R, ".git")):
         print(git("init", "-b", "main").stdout.strip())
     print(git("remote", "remove", "origin").stdout.strip())
-    print(git("remote", "add", "origin", "https://github.com/%s/%s.git" % (OWNER, REPO)).stdout.strip())
+    print(git("remote", "add", "origin", "https://CalvertPom@github.com/%s/%s.git" % (OWNER, REPO)).stdout.strip())
     print(git("config", "credential.helper", "wincred").stdout.strip())
     print(git("config", "core.autocrlf", "false").stdout.strip())
     print(git("config", "user.name", OWNER).stdout.strip())
